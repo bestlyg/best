@@ -76,6 +76,19 @@ class _FakeModel:
 
 
 class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_ts_bridge_preserves_unicode_line_and_paragraph_separators(self) -> None:
+        space = SpaceRef("eval", "unicode-separators")
+        access = AccessContext("eval", "user", frozenset({space}), frozenset({space}))
+        ref = SourceRef(space, "inline", "turn-1", "1")
+        content = "第一行\u2028第二行\u2029新段落"
+        source = Source(ref=ref, locator={}, speaker="user", occurred_at=None, text=content)
+
+        async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent) as app:
+            receipts = await app.engine.observe(access, space, [source], wait_for=WaitFor.ACCEPTED)
+            self.assertEqual([receipt.ref for receipt in receipts], [ref])
+            evidence = await app.engine.read_evidence(access, ref)
+            self.assertEqual(evidence.text, content)
+
     async def test_malformed_bridge_output_fails_pending_request_while_child_is_alive(self) -> None:
         spawn = asyncio.create_subprocess_exec
         script = (

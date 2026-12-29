@@ -699,7 +699,10 @@ class TsBestMemoryApp:
         proc = proc or self._proc
         if proc is None or proc.stdin is None:
             raise RuntimeError("TS BestMemory bridge process is not running")
-        line = (json.dumps(payload, ensure_ascii=False) + chr(10)).encode("utf-8")
+        # Node readline treats literal U+2028 and U+2029 as frame boundaries.
+        message = json.dumps(payload, ensure_ascii=False)
+        message = message.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        line = (message + "\n").encode("utf-8")
         async with self._write_lock:
             proc.stdin.write(line)
             await proc.stdin.drain()

@@ -1040,6 +1040,8 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 首行核对 `ts-action-skill-observation-envelope.frqvMfFR/result.jsonl` SHA-256 为 `5c88869ee0a0c5edfdbbe239a85e8fd83ec56ee1f4bad49b493b6efa4d750312`。双任务复放 `ts-action-skill-observation-prefix-replay.8EwEZE2v/result.jsonl` SHA-256 为 `ef3e790d9c3923afbacbb47cebac4566fb86d410ddb3a30be268196f2cebdff3`。24 按原生检查档 `2027-W05/check-20` 从空状态重跑冻结 OSBench 开发序列的前 **20** 题，这 **20** 题均在上述离线归档里。回移植 `12e02ae` 的装配仅改变周期技能处理器选项，同批对照为原生 SkillNudge + streamICL，沿用共享生成限流。在线作答已启动，官方成绩待独立重放。计划 `ts-osbench-observation-prefix-W05.V9wLh3zE/plan.json` SHA-256 为 `6b6113983397a4a25e4baf9e56ef978ff6443496c765e5c91c7370babe75d692`，`assembly.json` 为 `3e3b5ab30c01654616c18ac156acc98d75a1f2b61e31db85f86f755c424922f8`。
 
+首 **2/20** 题已独立重放，**2/2** 对有效，TypeScript 与同批原生 SkillNudge + streamICL 各 **2/2**（0 胜、2 平、0 负）。回放覆盖 **4** 条轨迹、**14** 次动作。四条轨迹各有一项观察正文摘要变化，原生判分一致。原前缀两行与在线归档逐行相符。复核目录 `ts-osbench-observation-prefix-W05-audit.8uzGef81` 的 `verified.json` SHA-256 为 `3c98300ec9f5a4e5500eb3c4a833d63fbd58a8597da92286eb2a45c3db7b00c9`，`os-snapshot.json` 为 `9f9cbc2afeede18ce1646f97febd04ee595df69cfe4bfc480c65ca253857a419`。复核器生成回执后，外层的摘要脚本因字段名不匹配退出，已直接核对完整回执。
+
 ### TypeScript DBBench 开发前缀独立复核（2026-12-28）
 
 24 上以 `ecb9f19` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行冻结的 151 题公开开发序列。独立 MySQL 重放已审计先落盘的 **137/137** 个共同有效配对，涵盖 **274** 条轨迹、**1,126** 次动作和 **845** 条执行收件。候选 **106/137（77.37%）**，同批原生 SkillNudge + streamICL **102/137（74.45%）**，差 **+2.92 个百分点**，逐题 **8 胜、125 平、4 负**。下节记录同一序列的全量结算。
@@ -1459,6 +1461,10 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 评估桥接单独复现了一个可能造成无期限等待的故障。Node 子进程输出畸形响应且继续运行时，Python 读取器等到标准错误流结束才通知待处理请求。修复后，标准错误持续排空并只保留末尾诊断，读取失败即时通知待处理请求。已通过本地 **4** 项桥接测试及 24 上的隔离回归，覆盖无效 JSON、非对象响应和畸形错误响应。隔离回执 `ts-bridge-reader-regression.gNfQgKpR/verification.log` 的 SHA-256 为 `0a6629b2cba570ccf278f70e99295dc9af3293a03b19a9669e830b7e93587fb9`。第 **9、25** 题的停滞原因仍待确认。原运行继续使用冻结版本。
 
 24 上的独立 Node 进程也验证了反向的请求帧故障。Node 在无法解析 Python 请求时返回保留的响应编号 `0`。原 Python 评估桥接在测试时限内一直等待，修复版收到该响应即报错并清理子进程。该回归使用实际运行版本的 Node 桥接构建，模型调用数为 **0**。回执 `ts-bridge-real-frame-regression.MXacw79e/verification.log` SHA-256 为 `4d578347927bd4b5146121e0bba5cf6359efd67e5971b2a48276b8334e3e6a01`。
+
+第 **25** 题在隔离重跑中以相同的候选装配复现了真实请求帧故障。初始化完成后，首次 `observe` 收到帧拒绝，候选库仍有 **0** 条版本。第 **9、25** 题的冻结原历史各含一个 **U+2028**。Node `readline` 将原始 **U+2028** 和 **U+2029** 识别为行边界，Python 在 JSON 字符串中直接发送这两个字符时，会把一份合法 JSON 请求截成多帧。评估桥接在发送前将两个字符编码成 JSON 转义，Node 解码后保留原文。隔离重跑 `ts-longmemeval-position25-candidate-recovery.sybytxt0` 的预检已核对原冻结协议、候选装配及 **477** 条来源的历史摘要，`preflight.json` SHA-256 为 `134bbee12c30a1a26f97c98665dbbfcde8bb767fe46b3e2b7bfe2c9f97536706`。
+
+修复版在 24 使用原冻结 TypeScript 引擎离线写入第 **9** 题 **506** 条、第 **25** 题 **477** 条真实来源。两个分隔符所在的原文均逐字读回，模型调用数为 **0**。第 **25** 题随后以相同装配和共享生成闸门启动隔离在线形成，配对沿用已验证的原生 MemOS OSS 检索。运行 `ts-longmemeval-position25-candidate-recovery.mxZ03roA` 的 `plan.json` SHA-256 为 `8fae9f5ac815b4ffc410fc0b01ef0d608c4ab4f9da4ef7ff8b31c572e8386d19`，`preflight.json` 为 `063c76b303687209b011ddf3f21c8647803811f41c4be2760b6882e0e84ec7aa`。第 **25** 题帧拒绝原件 `ts-longmemeval-position25-candidate-recovery.sybytxt0/candidate.log` 为 `9116e00bc57f88adcc1eb6482aafe63e40b0ff24e820dee9fa2a8ea128d20e14`。
 
 第 **1–10** 题的两份历史原生检索均有原始历史摘要和形成收件，实际出站查询摘要缺失。当前 TypeScript 原生主对照按协议排除这 **10** 题的旧检索。补跑沿用相同冻结公开开发题序、同一 MemOS 工作进程契约及共享生成闸门，用隔离的本地向量库和图数据库重新形成并检索。控制器 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp` 已进入原生检索，开始写入辅助模型收件。`plan.json` SHA-256 为 `11267b442fa1ce1e0309d1f4e0bb25b65bd5a84554bd10ee41a5527576730c53`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。第一次调度在校验既有回执的抄录摘要时退出，退出前未启动存储或调用模型。第 **11–15** 题的早期分片包含 **4** 对独立复判，第 **13** 题因当时缺少候选归档排除。
 
