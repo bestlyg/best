@@ -53,6 +53,7 @@ AGENT_INPUT_BUDGET = 224_000
 MODEL_CONTEXT_TOKENS = 262_144
 ANSWER_EXTRACTION = "memoryarena-last-output-text-v1"
 OMITTED_TOOL_RESULT = '{"status":"omitted_due_to_context_limit"}'
+DUPLICATE_FIRST_TOOL_OMISSION = "duplicate-first-v1"
 TASK_ITERATIONS = 35
 MODEL_RETRIES = 2
 QUERY_CHAR_LIMIT = 130000
@@ -123,7 +124,7 @@ class SearchToolIndex:
         return self.runtime.run(self.index.search(query, k))
 
 
-def bound_agent_context(messages, tools, tokenizer):
+def bound_agent_context(messages, tools, tokenizer, *, tool_omission_policy=None):
     """给整轮对话分配输入预算，优先保留最近的工具调用及其完整响应。"""
     def size(value):
         encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"),
@@ -136,12 +137,23 @@ def bound_agent_context(messages, tools, tokenizer):
     bounded = list(messages)
     omitted = []
     latest = max((i for i, message in enumerate(messages) if message["role"] == "assistant"), default=0)
-    for i, message in enumerate(messages[:latest]):
+    candidates = [i for i in range(latest) if messages[i]["role"] == "tool"]
+    if total > AGENT_INPUT_BUDGET and tool_omission_policy == DUPLICATE_FIRST_TOOL_OMISSION:
+        newer_results = set()
+        repeated = set()
+        for i in reversed(range(len(messages))):
+            message = messages[i]
+            content = message.get("content")
+            if message["role"] == "tool" and isinstance(content, str):
+                result = (message.get("name"), content)
+                if i < latest and result in newer_results:
+                    repeated.add(i)
+                newer_results.add(result)
+        candidates.sort(key=lambda i: i not in repeated)
+    for i in candidates:
         if total <= AGENT_INPUT_BUDGET:
             break
-        if message["role"] != "tool":
-            continue
-        replacement = {**message, "content": OMITTED_TOOL_RESULT}
+        replacement = {**messages[i], "content": OMITTED_TOOL_RESULT}
         saved = costs[i] - size(replacement) - 6
         if saved > 0:
             bounded[i] = replacement
@@ -150,16 +162,17 @@ def bound_agent_context(messages, tools, tokenizer):
     if total > AGENT_INPUT_BUDGET:
         raise ValueError("Agent context exceeds input budget after removing previous tool results")
     return bounded, {"input_estimate_before": initial, "input_estimate_after": total,
-                     "omitted_tool_indices": omitted}
+                     "omitted_tool_indices": sorted(omitted)}
 
 
 class Gateway:
     """转接网关的 Chat Completions，保持原生工具和裁判消息。"""
 
-    def __init__(self, client, tokenizer, generation_gate=None):
+    def __init__(self, client, tokenizer, generation_gate=None, *, tool_omission_policy=None):
         self.client = client
         self.tokenizer = tokenizer
         self.generation_gate = generation_gate
+        self.tool_omission_policy = tool_omission_policy
         self.judge_outputs = []
         self.agent_inputs = []
         self.last_rejection = None
@@ -198,6 +211,7 @@ class Gateway:
     def agent(self, *, max_completion_tokens, **request):
         request["messages"], input_record = bound_agent_context(
             request["messages"], request["tools"], self.tokenizer,
+            tool_omission_policy=self.tool_omission_policy,
         )
         response = self.complete("agent", **request, max_tokens=max_completion_tokens)
         if response.model != request["model"] or not response.choices:
@@ -319,7 +333,10 @@ def evaluate_arm(native, gateway, handler, memory, root, group, sequence, truth,
         # 每个子题也要交给裁判。整份日志可能达到数百万 token，在写入后续历史前识别必然超限的组。
         tokens = len(gateway.tokenizer.encode(answer, add_special_tokens=False))
         if tokens + JUDGE_TOKENS > MODEL_CONTEXT_TOKENS:
-            raise SearchAnswerTooLong(len(steps) + 1, tokens, raw_log)
+            error = SearchAnswerTooLong(len(steps) + 1, tokens, raw_log)
+            if gateway.tool_omission_policy:
+                error.evidence["transport_inputs"] = list(gateway.agent_inputs)
+            raise error
         steps.append({"answer": answer, "raw_log": str(raw_log), "sha256": digest(raw_log),
                       "transport_inputs": list(gateway.agent_inputs)})
         return {"answer": answer, "trace": result["result"], "tool_call_counts": result["tool_call_counts"],
@@ -358,7 +375,9 @@ def verify_answer_protocol(protocol):
     """冻结轮次只能按原采集版本回放，禁止把旧空答实验登记成原生取值。"""
     if (protocol.get("answer_extraction") != ANSWER_EXTRACTION
             or protocol["model_context_tokens"] != MODEL_CONTEXT_TOKENS
-            or protocol["judge_tokens"] != JUDGE_TOKENS or protocol["tokenizer_sha256"] != TOKENIZER_SHA):
+            or protocol["judge_tokens"] != JUDGE_TOKENS or protocol["tokenizer_sha256"] != TOKENIZER_SHA
+            or ("tool_omission_policy" in protocol
+                and protocol["tool_omission_policy"] != DUPLICATE_FIRST_TOOL_OMISSION)):
         raise ValueError("Different native search answer or judge budget protocol")
 
 
@@ -394,7 +413,7 @@ def summarize(rows, arms=ARMS):
     return len(valid), metrics
 
 
-def verify_search_transport(calls, measurements, budget):
+def verify_search_transport(calls, measurements, budget, *, tokenizer=None, tool_omission_policy=None):
     """复核每次 Agent 请求的裁剪位置和网关报告的实际输入量。"""
     for call, measured in zip(calls, measurements, strict=True):
         request = call["raw_request"]
@@ -410,10 +429,17 @@ def verify_search_transport(calls, measurements, budget):
                 or measured["max_output_tokens"] != request["max_completion_tokens"]
                 or measured["prompt_tokens"] != (call["raw_response"].get("usage") or {}).get("prompt_tokens")):
             raise ValueError("Progressive-search transport evidence differs from native calls")
+        if tool_omission_policy is not None:
+            if tokenizer is None or tool_omission_policy != DUPLICATE_FIRST_TOOL_OMISSION:
+                raise ValueError("Expected tokenizer and registered Search tool omission policy")
+            _, expected = bound_agent_context(messages, request["tools"], tokenizer,
+                                               tool_omission_policy=tool_omission_policy)
+            if any(measured[key] != value for key, value in expected.items()):
+                raise ValueError("Progressive-search tool omission differs from deterministic replay")
 
 
 def verify_search_arm(case, name, arm, questions, native_root, parse_judge_response, *, input_budget=None,
-                      inspect_step=None, read_answer=native_search_answer, tokenizer=None):
+                      inspect_step=None, read_answer=native_search_answer, tokenizer=None, tool_omission_policy=None):
     """从原生轨迹和裁判文本核验已保存的一臂，供续跑和正式合并共用。"""
     steps = verified_steps(arm, questions)
     if not steps and "oversize_answer" not in arm:
@@ -441,10 +467,14 @@ def verify_search_arm(case, name, arm, questions, native_root, parse_judge_respo
         index = evidence["step"]
         if tokenizer is None or type(index) is not int or not 1 <= index <= questions:
             raise ValueError("Expected tokenizer and recorded step for oversized search answer")
-        answer = read_answer(read_step(index, evidence))
+        native = read_step(index, evidence)
+        answer = read_answer(native)
         tokens = len(tokenizer.encode(answer, add_special_tokens=False))
         if tokens != evidence["answer_tokens"] or tokens + JUDGE_TOKENS <= MODEL_CONTEXT_TOKENS:
             raise ValueError("Cannot reproduce oversized search answer")
+        if tool_omission_policy is not None and input_budget is not None:
+            verify_search_transport(native["api_calls"], evidence["transport_inputs"], input_budget,
+                                    tokenizer=tokenizer, tool_omission_policy=tool_omission_policy)
         return
     scores = []
     for index, step in enumerate(steps, 1):
@@ -453,7 +483,8 @@ def verify_search_arm(case, name, arm, questions, native_root, parse_judge_respo
         if answer != step["answer"]:
             raise ValueError("Progressive-search answer differs from native response")
         if input_budget is not None:
-            verify_search_transport(native["api_calls"], step["transport_inputs"], input_budget)
+            verify_search_transport(native["api_calls"], step["transport_inputs"], input_budget,
+                                    tokenizer=tokenizer, tool_omission_policy=tool_omission_policy)
         judgment = parse_judge_response(step["judge_text"])
         if judgment != step["judgment"] or judgment["correct"] is not step["judgment"]["correct"]:
             raise ValueError("Progressive-search native judgment differs")
@@ -516,7 +547,8 @@ def run(args, selected, protocol):
                 raise ValueError("Invalid progressive-search checkpoint arms")
             for name, arm in row["arms"].items():
                 verify_search_arm(row["case"], name, arm, selected[position]["questions"], native_root,
-                                  parse_judge_response, input_budget=protocol["agent_input_budget"], tokenizer=tokenizer)
+                                  parse_judge_response, input_budget=protocol["agent_input_budget"], tokenizer=tokenizer,
+                                  tool_omission_policy=protocol.get("tool_omission_policy"))
 
     def checkpoint(**state):
         receipt = {"protocol": protocol, "rows": list(rows.values()), **state}
@@ -536,7 +568,7 @@ def run(args, selected, protocol):
             model_client = AsyncOpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=0)
             cleanup.callback(lambda: runtime.run(model_client.close()))
             host = args, selection, MemoryGateway(model_client, args.model, gate) if gate else model_client
-        gateway = Gateway(client, tokenizer, gate)
+        gateway = Gateway(client, tokenizer, gate, tool_omission_policy=protocol.get("tool_omission_policy"))
         handler = agent.SearchToolHandler(SearchToolIndex(runtime, index, base), k=10, include_get_document=False)
         handler.snippet_max_tokens, handler.tokenizer = 512, tokenizer
         for group in selected:
@@ -617,7 +649,8 @@ def run(args, selected, protocol):
             for name in arms:
                 arm = rows[case]["arms"][name]
                 verify_search_arm(case, name, arm, group["questions"], native_root, parse_judge_response,
-                                  input_budget=protocol["agent_input_budget"], tokenizer=tokenizer)
+                                  input_budget=protocol["agent_input_budget"], tokenizer=tokenizer,
+                                  tool_omission_policy=protocol.get("tool_omission_policy"))
                 if (name != baseline and "correct" in arm
                         and [d["history_size"] for d in arm["deliveries"]] != list(range(group["questions"]))):
                     raise ValueError("Incomplete SDK search history")
@@ -636,6 +669,8 @@ def main():
     parser.add_argument("--base-url", required=True)
     parser.add_argument("--model", required=True)
     parser.add_argument("--generation-gate", type=Path, help="Use the shared model request limit")
+    parser.add_argument("--duplicate-first-tool-omission", action="store_true",
+                        help="Omit identical older tool results first on context overflow in a configured development run")
     parser.add_argument("--baseline", choices=BASELINES, default=ARMS[0])
     parser.add_argument("--memory-profile", choices=(*MEMORY_PROFILES, configured.CONFIGURED), default=MEMORY_PROFILES[0])
     parser.add_argument("--split", default="dev", choices=("dev", "holdout"))
@@ -661,6 +696,8 @@ def main():
     if selection and (args.evidence_plugin or args.candidate_evidence_plugin or args.compare_from
                       or args.reuse_control or args.session_order):
         parser.error("Configured search requires a fresh native comparison")
+    if args.duplicate_first_tool_omission and (args.split != "dev" or not selection or not args.generation_gate):
+        parser.error("Duplicate-first tool omission requires a fresh configured Search development comparison")
     if args.compare_from and (args.compare_from, args.evidence_plugin) not in WINDOW_ABLATIONS:
         parser.error("Expected a registered window ablation")
     if args.candidate_evidence_plugin and (args.split, args.memory_profile, args.baseline) != ("dev", PRODUCT, "bm25"):
@@ -708,6 +745,8 @@ def main():
     }
     if args.generation_gate:
         protocol["generation_gate"] = GenerationGate(args.generation_gate).identity
+    if args.duplicate_first_tool_omission:
+        protocol["tool_omission_policy"] = DUPLICATE_FIRST_TOOL_OMISSION
     if args.evidence_plugin:
         # 两侧从同一份产品契约独立派生。只允许登记过的单因素窗口对照。
         contract = development(protocol["evaluation"], session_order=False, evidence_plugin=args.compare_from)

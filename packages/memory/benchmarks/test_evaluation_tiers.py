@@ -5217,6 +5217,56 @@ class EvaluationTierTests(unittest.TestCase):
         expected = dict(sent, extra_body={"chat_template_kwargs": {"enable_thinking": False}})
         self.assertEqual(calls, ["acquired", expected, "released"] * 2)
 
+    def test_search_transport_discards_older_duplicate_before_unique_tool_results(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import official_memoryarena_search as search
+
+        tokenizer = SimpleNamespace(encode=lambda text, **options: range(len(text)))
+        original = [
+            {"role": "user", "content": "Investigate a public example."},
+            {"role": "assistant", "tool_calls": []},
+            {"role": "tool", "tool_call_id": "unique", "content": "one " * 110},
+            {"role": "assistant", "tool_calls": []},
+            {"role": "tool", "tool_call_id": "older", "content": "repeated " * 50},
+            {"role": "assistant", "tool_calls": []},
+            {"role": "tool", "tool_call_id": "newest", "content": "repeated " * 50},
+        ]
+        tools = []
+        policy = search.DUPLICATE_FIRST_TOOL_OMISSION
+        unchanged, initial = search.bound_agent_context(original, tools, tokenizer, tool_omission_policy=policy)
+        self.assertEqual(unchanged, original)
+        self.assertEqual(initial["omitted_tool_indices"], [])
+        request = {"messages": original, "tools": tools, "max_completion_tokens": 15}
+        calls = [{"raw_request": request, "raw_response": {"usage": {"prompt_tokens": 30}}}]
+        metadata = {"max_output_tokens": 15, "prompt_tokens": 30}
+
+        budget = initial["input_estimate_before"] - 200
+        with patch.object(search, "AGENT_INPUT_BUDGET", budget):
+            legacy, previous = search.bound_agent_context(original, tools, tokenizer)
+            changed, measured = search.bound_agent_context(original, tools, tokenizer, tool_omission_policy=policy)
+            self.assertEqual(previous["omitted_tool_indices"], [2])
+            self.assertEqual(measured["omitted_tool_indices"], [4])
+            self.assertEqual(legacy[2]["content"], search.OMITTED_TOOL_RESULT)
+            self.assertEqual(changed[4], {**original[4], "content": search.OMITTED_TOOL_RESULT})
+            self.assertEqual(changed[2], original[2])
+            self.assertEqual(changed[6], original[6])
+            self.assertEqual(original[4]["content"], original[6]["content"])
+            search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
+                                           tool_omission_policy=policy)
+            with self.assertRaisesRegex(ValueError, "deterministic replay"):
+                search.verify_search_transport(calls, [{**previous, **metadata}], budget, tokenizer=tokenizer,
+                                               tool_omission_policy=policy)
+
+        budget = initial["input_estimate_before"] - 650
+        with patch.object(search, "AGENT_INPUT_BUDGET", budget):
+            changed, measured = search.bound_agent_context(original, tools, tokenizer, tool_omission_policy=policy)
+            self.assertEqual(measured["omitted_tool_indices"], [2, 4])
+            self.assertEqual(changed[6], original[6])
+            search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
+                                           tool_omission_policy=policy)
+
     def test_search_uses_last_text_even_when_the_last_call_is_a_tool(self):
         from official_memoryarena_search import native_search_answer
 

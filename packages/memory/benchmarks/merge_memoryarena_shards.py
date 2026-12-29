@@ -278,7 +278,8 @@ def merge_search(shards, cases, selected, upstream, tokenizer):
             rows[case] = row
             for name, arm in row["arms"].items():
                 verify_search_arm(case, name, arm, cases[case]["questions"], native_root, parse_judge_response,
-                                  input_budget=shard["protocol"]["agent_input_budget"], tokenizer=tokenizer)
+                                  input_budget=shard["protocol"]["agent_input_budget"], tokenizer=tokenizer,
+                                  tool_omission_policy=shard["protocol"].get("tool_omission_policy"))
         valid, metrics = summarize(shard["rows"], arms)
         if valid != shard["jointly_valid"] or metrics != shard["official_metrics"]:
             raise ValueError("Progressive-search shard totals differ")
