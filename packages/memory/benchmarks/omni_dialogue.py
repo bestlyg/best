@@ -923,7 +923,7 @@ async def run(args, data, selected, protocol):
                         if shared_auxiliary:
                             formation_auxiliary = (embedding.audit[auxiliary_start:],
                                                    embedding.transport_failures[failure_start:])
-                        if directory:
+                        if directory and formation_error is None:
                             archive = RecallArchive(app.engine.recall_strategy)
                             await save_history(directory, case_id, app.engine, access)
                     else:

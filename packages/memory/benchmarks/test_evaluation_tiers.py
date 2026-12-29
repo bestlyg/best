@@ -855,6 +855,74 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
                              [["query first", "query"], ["query second", "query"], ["query"]])
             self.assertTrue(all(all(arm["correct"] for arm in r["arms"].values()) for r in rows))
 
+    async def test_native_archive_keeps_healthy_histories_after_formation_bridge_failure(self):
+        from contextlib import nullcontext
+        from unittest.mock import AsyncMock, patch
+
+        from best_memory.ports import EmbeddingModel
+        import omni_dialogue as dialogue
+        from local_evaluation import read_archived_question
+
+        class Encoder(EmbeddingModel):
+            def __init__(self):
+                self.audit, self.transport_failures = [], []
+
+            async def embed(self, texts):
+                return [(1.0, 0.0)] * len(texts)
+
+        native_ingest, native_save_history = dialogue.ingest, dialogue.save_history
+
+        async def ingest(engine, access, space, history, *, vectors):
+            if history[0][-1] == "unavailable":
+                raise RuntimeError("bridge stopped during formation")
+            await native_ingest(engine, access, space, history, vectors=vectors)
+
+        async def save_history(directory, case, engine, access):
+            if case == "broken":
+                raise RuntimeError("bridge cannot read back failed formation")
+            await native_save_history(directory, case, engine, access)
+
+        answer, grade = AsyncMock(), AsyncMock()
+        with TemporaryDirectory() as root:
+            output = Path(root) / "locomo.json"
+            args = Namespace(output=output, omni=None, kind="locomo", screen="quick", split="dev",
+                             candidate_preset="recommended", local_archive=True, candidate_factory=None,
+                             candidate_config=None, candidate_http=False, model="test", base_url=None, seed="test",
+                             evidence_only=False, embedding_dir=Path(root), baseline="lexical", session_order=False,
+                             evidence_plugin=None, control={}, concurrency=1, budget=500, limit=10)
+            protocol = dict(profiles=["configured"], native_answer_archive=dialogue.NATIVE_ANSWER_ARCHIVE,
+                            published_replay=None, auxiliary_manifest="shared", model="test", history_jobs=2,
+                            planning=None, query_expansion=None, passage_selection=None)
+            units = [("broken", "0"), ("healthy", "0"), ("next", "0")]
+            data = [(case, [("s", "0", None, "user", "unavailable" if case == "broken" else case)],
+                     [(index, "query", case, "test", None)]) for case, index in units]
+            with (
+                patch.object(dialogue, "load_omni", return_value=(answer, grade, None, None)),
+                patch.object(dialogue, "open_shared_auxiliary", side_effect=lambda *a, **kw: nullcontext(Encoder())),
+                patch.object(dialogue, "AsyncOpenAI", return_value=nullcontext()),
+                patch.object(dialogue.getpass, "getpass", return_value=""),
+                patch.object(dialogue, "ingest", side_effect=ingest),
+                patch.object(dialogue, "save_history", side_effect=save_history) as saved,
+            ):
+                await dialogue.run(args, data, units, protocol)
+
+            rows = json.loads(output.read_bytes())["rows"]
+            self.assertEqual([(row["case"], row["index"]) for row in rows], units)
+            broken, *healthy = rows
+            self.assertEqual(broken["formation_error"], "RuntimeError")
+            arm = broken["arms"]["configured"]
+            self.assertEqual((arm["error"], arm["error_stage"]), ("RuntimeError", "recall"))
+            self.assertNotIn("context_sha256", arm)
+            self.assertEqual({call.args[1] for call in saved.await_args_list}, {"healthy", "next"})
+            _, _, archived = read_archived_question(output, broken["case"], broken["index"], broken)
+            self.assertEqual(archived["context"], {})
+            for row in healthy:
+                _, _, archived = read_archived_question(output, row["case"], row["index"], row)
+                self.assertIn(row["case"], archived["context"]["configured"])
+                self.assertIn("context_sha256", row["arms"]["configured"])
+            answer.assert_not_awaited()
+            grade.assert_not_awaited()
+
     async def test_native_answer_archive_keeps_persisted_context_and_never_requests_grades(self):
         from contextlib import nullcontext
         from hashlib import sha256
