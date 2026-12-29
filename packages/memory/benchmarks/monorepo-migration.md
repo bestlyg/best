@@ -1118,6 +1118,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 观察前缀试验已复判 **19/20** 题，前 **17** 题逐条一致，新增两题均为两侧通过。**19/19** 对有效，TypeScript **18/19**、原生 SkillNudge + streamICL **17/19**（1 胜、18 平、0 负）。累计核验 **38** 条原生轨迹和 **153** 次动作。复核 `ts-osbench-observation-prefix-W05-audit-after17.6xflpOTt/verified.json` SHA-256 为 `d88d047a75292fe4a95af9b0defa36723e05d8ac58a1886adf978a63a86cd0a6`，原始快照为 `a7fb95b996bdba3b257211a2cadf57d17ba16bc68d3c3c5c9ea025bc47321eca`。
 
+观察前缀试验的 **20** 题原生收件全部落盘。控制器在评分完成后用缺少 `initial_state` 和 `sampler_sha256` 的抽样字典核对完整协议，触发断言。独立复判逐项核对这两个字段及原冻结协议，复用前 **19** 题已核验回执，从第 **20** 题额外重放 **2** 条原生轨迹、**10** 次动作。两臂均通过末题。累计 **20/20** 对有效，TypeScript **19/20（95%）**、同批原生 SkillNudge + streamICL **18/20（90%）**，差 **+5.00** 个百分点（1 胜、19 平、0 负）。累计核验 **40** 条原生轨迹与 **163** 次动作。完整 **150** 题的后继队列正在等待原文上限全量批。
+
+`ts-osbench-observation-prefix-W05-audit-after19.Jv0X3kvH/verified.json` SHA-256 为 `833da91cc0fc3b0a5007d057b45af35d50b7846937e760f9208c39719e970464`，原始快照为 `62e56de87ebdc91c75ede027ea310c53bff7201c5ac3e5e7a139236e4d485086`。旧控制器 `ts-osbench-observation-prefix-W05.V9wLh3zE/supervisor.log` SHA-256 为 `d24c85aa5cda30cc70ba0318f6f6fffc5ad927e6fec678b89156fcd965b3608a`。
+
 同一 `12e02ae` 装配的 **150** 题完整开发配对已通过 24 上的预检。完整题序的前 **20** 题与短试验一致，从空记忆按顺序执行。沿用同批原生 SkillNudge + streamICL、原生提示和判分、共享模型与限流。调度进程仍在运行，依次等待短试验和原文条数上限的全量批终止。计划 `ts-osbench-observation-prefix-full.QxSBxq8r/plan.json` SHA-256 为 `f36099de74b3e859d60a39fc55fc7074e5f1e75eb21c765e639a9005bda3c58e`，题序摘要为 `5109e0becb4edfbc7c0dc27ac2e5b7e5102386d38f3facf5f1397a56455c29c3`。
 
 #### 在剩余轨迹预算内扩展工具观察
