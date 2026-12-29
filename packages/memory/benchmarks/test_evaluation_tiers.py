@@ -5267,6 +5267,29 @@ class EvaluationTierTests(unittest.TestCase):
             search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
                                            tool_omission_policy=policy)
 
+    def test_search_transport_restores_native_logged_tool_objects(self):
+        from openai.types.chat import ChatCompletion
+
+        from official_memoryarena_search import restore_search_request
+
+        completion = ChatCompletion.model_validate({
+            "id": "response", "created": 0, "model": "fixture", "object": "chat.completion",
+            "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": None, "tool_calls": [{
+                    "id": "call", "type": "function", "function": {"name": "search", "arguments": "{}"},
+                }],
+            }}],
+        })
+        messages = [{"role": "user", "content": "query"}, {
+            "role": "assistant", "content": "", "tool_calls": completion.choices[0].message.tool_calls,
+        }, {"role": "tool", "content": "observation"}]
+        archived = json.loads(json.dumps(messages, default=str))
+        previous = [{"raw_response": completion.model_dump()}]
+        self.assertEqual(restore_search_request(archived, previous), messages)
+        archived[1]["tool_calls"][0] = "different tool"
+        with self.assertRaisesRegex(ValueError, "preceding native response"):
+            restore_search_request(archived, previous)
+
     def test_search_uses_last_text_even_when_the_last_call_is_a_tool(self):
         from official_memoryarena_search import native_search_answer
 

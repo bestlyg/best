@@ -413,9 +413,26 @@ def summarize(rows, arms=ARMS):
     return len(valid), metrics
 
 
+def restore_search_request(messages, previous_calls):
+    """Recover the tool objects that native JSON logs serialize with default=str."""
+    from openai.types.chat import ChatCompletion
+
+    assistant_messages = [message for message in messages if message["role"] == "assistant"]
+    if not any(isinstance(tool, str) for message in assistant_messages for tool in message.get("tool_calls") or ()):
+        return messages
+    restored = dict()
+    for message, call in zip(assistant_messages, previous_calls, strict=True):
+        response = ChatCompletion.model_validate(call["raw_response"]).choices[0].message
+        if (message["content"] != (response.content or "")
+                or message.get("tool_calls") != [str(tool) for tool in response.tool_calls or ()]):
+            raise ValueError("Archived Search request differs from its preceding native response")
+        restored[id(message)] = {**message, "tool_calls": response.tool_calls}
+    return [restored.get(id(message), message) for message in messages]
+
+
 def verify_search_transport(calls, measurements, budget, *, tokenizer=None, tool_omission_policy=None):
     """复核每次 Agent 请求的裁剪位置和网关报告的实际输入量。"""
-    for call, measured in zip(calls, measurements, strict=True):
+    for index, (call, measured) in enumerate(zip(calls, measurements, strict=True)):
         request = call["raw_request"]
         messages = request["messages"]
         latest = max((i for i, message in enumerate(messages) if message["role"] == "assistant"), default=-1)
@@ -432,6 +449,7 @@ def verify_search_transport(calls, measurements, budget, *, tokenizer=None, tool
         if tool_omission_policy is not None:
             if tokenizer is None or tool_omission_policy != DUPLICATE_FIRST_TOOL_OMISSION:
                 raise ValueError("Expected tokenizer and registered Search tool omission policy")
+            messages = restore_search_request(messages, calls[:index])
             _, expected = bound_agent_context(messages, request["tools"], tokenizer,
                                                tool_omission_policy=tool_omission_policy)
             if any(measured[key] != value for key, value in expected.items()):
