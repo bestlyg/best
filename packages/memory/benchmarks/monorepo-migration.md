@@ -698,6 +698,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 第四份历史恢复回执 `ts-eventqa-native-add-read-recovery.2Nx75T7g/history-03/verified.json` SHA-256 为 `94ea71e2a1501a261ada5ccfd480516a56fd45bdabbe1708a1407986a83ae9f8`，同目录 `candidate-derived-reference.json` 为 `0707bd39233ed0ee809b5c634f17ab266466e0c897289f972ed003f6501adb0a`。独立预检 `ts-eventqa-fourth-recovered-pair-preflight.QBaXpeX6/reference-check.json` 为 `e52f9df84f6e01b507adc92d45d5937e314a706eae18b244ac6b092c753a2afe`。
 
+第四份历史前 **25/100** 题已独立复判，**25/25** 对有效，复算两侧原生判分 **50** 项。TypeScript **21/25（84.00%）**，同批原生 MemOS OSS **22/25（88.00%）**（**−4.00** 个百分点，1 胜、22 平、2 负）。合计复判 **325/500** 题，全部共同有效。TypeScript **269/325（82.77%）**，同批原生 MemOS OSS **266/325（81.85%）**，相差 **+0.92** 个百分点（32 胜、264 平、29 负）。前 **300** 份配对复用原独立复判并核对原始行。第四份历史快照使用既有的冻结开发前缀核验器，新增模型调用为 **0**。
+
+目录 `ts-eventqa-fourth-native-prefix25.e2bgHuKo` 的 `verified.json` SHA-256 为 `cc77d45acc301ddf5a03066845867f4eea5508cbb4ecd2353e28f9a6a2e9dc10`，`native.json` 为 `56274bce986f877829b23388c8dae2e3fce29b0a42493f21ff716fb53496b139`，复核 `summary.json` 为 `b07d0c3f7a62e0a2091ab108cce4d6bfb86206c26f93fe011e2393da6bd26f33`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
@@ -836,6 +840,10 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 第 **15** 题第 **172** 次摘要请求按冻结模型、原提示和共享限流隔离复验。两次请求的消息摘要一致，**1,024** 和 **2,048** token 均以 `length` 结束，分别返回 **4,160** 与 **8,415** 个字符。形成入口拒绝这两份被截断的摘要。此次复验只调用 **2** 次摘要生成。目录 `ts-infbench-window15-default-summary-boundary.xzocb0Z0` 的 `verified.json` SHA-256 为 `ed874dd15be728c61a516345f98f7b01ae25bba797fc29de4cd77cd49e509dfb`，`generation.json` 为 `5e80207deb92c6f036308ec652c8f2d45cf64d036ee2a92418a1e2dd7826e647`。
 
 第 **15** 题默认分组以回移植 `274ff2e` 隔离补跑。预检复放原检查点的 **171** 份摘要并再次定位同一条未完成请求，原生检索归档、题序、提示、评判与共享限流均核验通过。回归验证前两档均遇到长度错误时才按原请求尝试 **4,096** token。预检与回归的新增模型调用为 **0**，补跑已进入原生配对。目录 `ts-infbench-window15-default-length-recovery.KiJ4FNlv` 的 `plan.json` SHA-256 为 `7cb1f87afa0755da4bfd1501fbf3dafec5f9ec0bba59d43a2818acdeea1fa76f`，`verified-inputs.json` 为 `28f48a0e68bebbeb7e792b7c3d052a474c40195c749b1e1cb3bfb3aaab163c4c`，`remote-regression.log` 为 `43760fb288e7120cbedd57dcecf0597d61daab47636cd76e531ba8bc19dfa7bf`。
+
+第 **15** 题默认分组的隔离补跑已完成 **1/1** 对有效配对。冻结检查点的 **171** 份摘要逐条保持一致，本次在累计 **175** 份摘要时完成形成。候选 F1 **63.16%**，同次重答的原生 MemOS OSS **17.69%**，按未舍入分数相差 **+45.46** 个百分点。候选以 `length` 结束，保存的文本和对照的原生作答均通过逐题判分复核。两种分组各自的同期对照分数见相应回执。
+
+`ts-infbench-window15-default-length-recovery.KiJ4FNlv/independent-native.json` SHA-256 为 `00b01fa2d1c07741d960241db3a5613e62ae28e35ecf17c32a38dabbff1c50d1`，同目录 `infbench.json` 为 `0cf333de3cf5121f7c708020ca1e3aaf92a5689ce38de5a4beea94a53eea0e4d`，完成后的摘要检查点为 `45180f0291bb3d1735a24de8f38103a147d2548ecebb7e77695c73b5ee8e2a07`。
 
 继续冻结原题序第 **16–20** 题，两种分组均使用同一 `274ff2e` 检出与有条件的 **4,096** token 摘要重试。试验保持原生提示、模型、检索协议、交付预算、评分和共享限流，按题序奇偶交替两个分组的先行顺序。控制器 `ts-infbench-characters-16-20.WsB5z6js` 已启动，等待第 **13–15** 题控制器终态以及后续各题原生检索。计划 SHA-256 为 `7fc8dfdf711485d7275f8d13a2c8d58ee981b18f0ed28efddce6e3b120fb704a`。
 
@@ -976,6 +984,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 组 **204** 退出后，五组补跑的首个控制器在写入组 **85** 的阶段状态时触发 `TypeError`。状态函数的位置参数和关键字参数都绑定到 `phase`，异常发生在创建原生日志和启动评分子进程之前。核验了退出码、调用栈和空的首轮目录，首个控制器发出的模型请求为 **0**。原控制器 `ts-travel-unattempted-frozen-recovery.B4oWiA1B/status.json` SHA-256 为 `7cb918b429c2800a1fd9f1215bf41b199d91fb636f0a7fff24d622144bb0c2c8`，`run.log` 为 `77e2c9f2b3bf6ecc6e21f49f4ba0d9f83ed3a70790251352735f31d5dff51e83`。
 
 修正状态参数后，在新的隔离目录逐项核对五组冻结题单、候选装配、原生提示、工具、模型、限流及双方超时设置。新旧协议在归一化各自的日志目录后逐字段一致。组 **85** 的冻结原生驱动已开始运行。续跑目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 中，`plan.json` SHA-256 为 `47de86f94d058e559a77bfe4a301a9d1bc45a6206ebbb427605b35ea9bc78384`，`launch-recovery.json` 为 `09a7725d1f6e2af53edf4ff6d9a4403930487795d8dc5b017c5edfe536770197`，`run.py` 为 `fbc1071cff2d04e76265606d059faa458705481977320e7b2b83ae8c9481fe63`。
+
+组 **85** 的首轮原生补跑退出码为 **1**，**0/1** 组共同有效。原生 Hy-Memory 的 **7** 份网关收件有 **4** 份验证通过，另两次为空 `length`、一次为空 `stop`。最后同一出站请求的两次尝试分别为空 `length` 和空 `stop`，本组未产生可配对原生轨迹。隔离队列已接续组 **96**。`ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-85/first/shard-04/travel.json` SHA-256 为 `b49fc9589c2bf0ab508121408193240e6082f0679be3c498a3738f749331f1dc`，同分片 `travel-native-logs/hy-memory-gateway.jsonl` 为 `5355b053b8d58f7b6a4ae2810e68e548e433366484bcd8d3e615e399c20d9447`。
 
 ### MemoryArena Search 共享生成限流
 
@@ -1477,6 +1487,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 保留既有 `source_limit = 12`，在同一冻结 **150** 题开发序列上登记全量配对。预检核对冻结 SDK `ecb9f19`、两套实际装配和原始题序，沿用原生 SkillNudge + streamICL、原提示和共享生成限流。控制器等待默认装配队列终态，再从空记忆开始跑完整序列。计划 `ts-osbench-source-limit-full.sjtLDQRc/plan.json` SHA-256 为 `6c5f252f52cbfdd48a30c7512a002cfac2808cae5d83dd0237e7cf25fa6315d3`。
 
+原文条数上限 **12** 的全量批次已隔离复判冻结前缀的 **30/150** 题，**30/30** 对共同有效，双方各通过 **29/30（96.67%）**（0 胜、30 平、0 负）。同题对齐默认装配的完整原生批，两种候选与两批原生 SkillNudge + streamICL 的判分逐题一致。离线复判重放 **60** 条原生轨迹、**232** 次动作，新增模型调用为 **0**。
+
+目录 `ts-osbench-source-limit-full-prefix30.ImuxxbKM` 的 `verified.json` SHA-256 为 `4f442a2e017c7eff96b26d69be9cd4f3207bd42b99dff68a2697190a56ff04ac`，`os-snapshot.json` 为 `b0f263f39868c4d94f90bf64e08a2588a897bb0041a676266d3255ec6c07940d`，同题复算 `paired-comparison-recovered.json` 为 `5843e7eca62c0444d1b7b38731e68b56bf7a736ee395c5f7150c40853c195b8c`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
@@ -1637,6 +1651,8 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 24 的隔离回归使用实际 `GenerationGate`，先让模拟模型回调占用唯一名额，再让子进程返回无法解析的帧。旧版的等待请求虽已失败，名额仍被回调占用。修复后桥接退出前释放该名额，下一次请求成功取到同一名额。冻结提交 `f27ef61` 在 24 的完整 Git 检出执行桥接和评估协议测试，共 **176** 项通过，包含真实 Node 桥接的写入、召回、执行和 Unicode 正文回读。该试验未发起在线模型调用。
 
 回执 `ts-memory-bridge-callback-cleanup.pdT3AHVV/original.log` SHA-256 为 `5d7678298b3b404343968e6698c169852d500cc27763285d3baf7c73f8eb1dc8`，`fixed.log` 为 `ced9dcc1f8a214e8521b1d0e67ed064276c4b69dbebe1e54448f26e3f3422156`，`frozen-tests.log` 为 `d4c874479a07e6b81dc4a075904e7b891201fdda03d50292951db7689ed8ce96`。
+
+近期只读复查冻结原队列已归档 **34/120** 份历史。四条桥接进程分别绑定第 **9、25、37、38** 题的 SQLite。第 **9、25** 题仍为零版本，距最近库写入约 **36.5、23.2** 小时；第 **37、38** 题分别有 **580、491** 条版本，处理器进度序号 **263、78**，最近写入在核验前 **32、4** 秒。复查包括 WAL 文件，新增模型调用为 **0**。`ts-longmemeval-live-archive-lanes.oLsL8HTa/verified.json` 的 SHA-256 为 `65d1d8307e75c9e34e1605ce91048e4165cc555c04d520e91c53ed940e000255`。
 
 #### 对话档案形成请求的传输复核
 
@@ -2178,6 +2194,8 @@ Counterparts Conan 的两段冻结公开开发历史现已完成 **330/330** 题
 两臂原生请求逐条重建并与原出站请求指纹比对。试验仅将两臂的作答输出上限统一提高至 **16,384** token，沿用原生提示、原入模正文、原模型、思考开关、采样、共享生成限流和 **512** token 的裁判上限。预检新增模型调用 **0** 次，三对已启动原生重答和复判。容量试验按新协议单列，原批成绩继续按原分母报告。
 
 `ts-locomo-native-output-cap.Cvte7phV/plan.json` 的 SHA-256 为 `815b795f1a1c135fc5ef48fb58c32230e598bef9bbea85efd93bdd0b7970ce4d`，同目录 `run.py` 为 `c9f66d71f15939b9d19ba1687cbbcec1883ce2b0dfed8b0ea46d37d442eea57e`。
+
+上述容量诊断已完成独立复判，**3/3** 对共同有效，原生 MemOS OSS 三道均返回可判分正文。其三条作答的网关记录分别消耗 **10,359、7,907、11,473** 个输出 token。TypeScript **3/3**，同次原生 MemOS OSS **0/3**（3 胜、0 平、0 负）。该分母来自三段历史各自的首个技术失败案例，分数按容量诊断单列。诊断 `ts-locomo-native-output-cap.Cvte7phV/verified.json` SHA-256 为 `30450b039a1a0dffd19cb1ef3184d516f7c9961504243550c1955ff236c9852d`。
 
 #### 按会话组织已选证据
 
