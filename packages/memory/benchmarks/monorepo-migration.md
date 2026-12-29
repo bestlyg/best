@@ -969,6 +969,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 独立复判目录 `ts-osbench-incremental-audit.DXYC5BL8` 中，`default/verified.json` SHA-256 为 `14adc77a0578f6a7a7c2a8cc600e83fff84e1a1f69bb783ba57fe9b4c286f797`，`windowed-skills/verified.json` 为 `2315785f45154bb1fe4fac705c9815e410658fbdc6907dfdb60fa7c9e793eed5`。
 
+两套冻结队列继续推进后，默认装配复判至 **94/150** 题，**93** 对有效，候选 **85/93（91.40%）**，同批原生 SkillNudge + streamICL **87/93（93.55%）**，差 **−2.15** 个百分点（0 胜、91 平、2 负）。另 **1** 对缺少一侧有效判分。周期技能批次至 **31/150** 题，**31/31** 对有效，两臂均为 **29/31（93.55%）**，逐题持平。默认装配复用前 92 题已验证回执，新重放 **4** 臂及 **18** 次动作。周期技能复用前 29 题，新重放 **4** 臂及 **16** 次动作。两批新增的 4 对中，候选和原生对照均成功。
+
+本轮独立复判目录为 `ts-osbench-incremental-after092-029.xlutlpqh`。`plan.json` SHA-256 为 `79738009be4ddeea1f596910ec3426bee4404bdad76ba509f71b977dbe9d6f22`，`default/verified.json` 为 `b3b9c167747e6d6a953687c6f2341c4cdcec3595c4d1822647095ac6cab7808d`，`windowed-skills/verified.json` 为 `491a58bba38770b85634a7c5babfab944817ccc8db5e10694cb8729d49e1a3eb`。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
