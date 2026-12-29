@@ -185,6 +185,9 @@ def verify_external_receipt(receipt, doc, cases, upstream, *, stats=None):
             for name in methods
         }
         rows, metrics, valid = merge_travel([doc], cases, selected, work, methods=methods)
+    usage_sha = doc.get("resumed", {}).get("candidate_usage_sha256")
+    if usage_sha is not None and activities[CANDIDATE].get("usage_sha256") != usage_sha:
+        raise ValueError("Travel candidate usage differs from the restored checkpoint")
     if (rows != doc["rows"] or metrics != doc["official_metrics"] or valid != doc["jointly_valid"]
             or (stats is not None and valid != stats["valid"])):
         raise ValueError("Official Travel scores differ from the completed receipt")

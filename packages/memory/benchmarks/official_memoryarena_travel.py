@@ -142,6 +142,7 @@ def candidate_checkpoint_files(root, group):
         "plan": root / CANDIDATE / f"generated_plan_{group}.json",
         "delivery": root / DELIVERY_CHECKPOINT,
         "gateway": root / f"{CANDIDATE}-gateway.jsonl",
+        "usage": root / CANDIDATE / "stats_results/usage_stats.json",
     }
 
 
@@ -168,8 +169,12 @@ def restore_candidate_arm(previous, protocol, group, cases, root, deliveries):
     prior = original["protocol"]
     files = candidate_checkpoint_files(old_root, group["id"])
     if (original["rows"] or saved["protocol_sha256"] != fingerprint(prior)
-            or saved["group"] != str(group["id"]) or not all(path.is_file() for path in files.values())
-            or saved["files"] != {name: digest(path) for name, path in files.items()}):
+            or saved["group"] != str(group["id"]) or not all(path.is_file() for path in files.values())):
+        raise ValueError("Travel candidate arm checkpoint differs from the interrupted run")
+    usage = files["usage"].read_bytes()
+    legacy_hashes = {name: digest(path) for name, path in files.items() if name != "usage"}
+    receipt_hashes = {**legacy_hashes, "usage": sha256(usage).hexdigest()}
+    if saved["files"] not in (receipt_hashes, legacy_hashes):
         raise ValueError("Travel candidate arm checkpoint differs from the interrupted run")
     calls = [json.loads(line) for line in files["gateway"].read_bytes().splitlines()]
     if calls != saved["generation_audit"] or not calls or not saved["candidate_assembly"]:
@@ -184,8 +189,12 @@ def restore_candidate_arm(previous, protocol, group, cases, root, deliveries):
         raise ValueError("Travel candidate checkpoint does not contain a complete group")
     gateway = root / files["gateway"].name
     gateway.write_bytes(files["gateway"].read_bytes())
+    current_usage = candidate_checkpoint_files(root, group["id"])["usage"]
+    current_usage.parent.mkdir(parents=True, exist_ok=True)
+    current_usage.write_bytes(usage)
     restored["candidate_arm_checkpoint_sha256"] = digest(checkpoint)
     restored["candidate_arm_source"] = str(previous.resolve())
+    restored["candidate_usage_sha256"] = receipt_hashes["usage"]
     return saved, restored
 
 

@@ -5437,6 +5437,9 @@ class EvaluationTierTests(unittest.TestCase):
             paths["delivery"].write_text(json.dumps({"protocol_sha256": fingerprint(protocol),
                                                       "deliveries": {user: [delivery]}}))
             paths["gateway"].write_text("".join(json.dumps(call) + "\n" for call in calls))
+            paths["usage"].parent.mkdir()
+            paths["usage"].write_text(json.dumps({"total_input_tokens": 40, "total_output_tokens": 20,
+                                                  "duration_seconds": 3}))
             state = Namespace(candidate_assembly={"settings_sha256": "settings"}, auxiliary_audit=[{"role": "embedding"}])
             preserve_candidate_arm(old_root, protocol, group, state, calls, [30.0])
             self.assertTrue((old_root / CANDIDATE_CHECKPOINT).is_file())
@@ -5453,9 +5456,27 @@ class EvaluationTierTests(unittest.TestCase):
             self.assertEqual(saved["auxiliary_audit"], state.auxiliary_audit)
             self.assertEqual(saved["recall_ms"], [30.0])
             self.assertIn("candidate_arm_checkpoint_sha256", restored)
-            for name in ("gateway", "plan"):
+            self.assertEqual(restored["candidate_usage_sha256"], saved["files"]["usage"])
+            for name in ("gateway", "plan", "usage"):
                 self.assertEqual(candidate_checkpoint_files(destination, 1)[name].read_bytes(),
                                  paths[name].read_bytes())
+            usage = paths["usage"].read_bytes()
+            paths["usage"].write_text("{}")
+            with self.assertRaisesRegex(ValueError, "checkpoint differs"):
+                restore_candidate_arm(previous, current, group, {"1": group}, destination, {})
+            paths["usage"].write_bytes(usage)
+            checkpoint = old_root / CANDIDATE_CHECKPOINT
+            legacy = {**saved, "files": {name: value for name, value in saved["files"].items() if name != "usage"}}
+            checkpoint.write_text(json.dumps(legacy))
+            legacy_destination = previous.parent / "legacy-retry-native-logs"
+            legacy_protocol = {**current, "raw_logs": str(legacy_destination)}
+            with (patch("replay_travel_screen.verify_delivery"),
+                  patch("official_memoryarena_travel.audit_agent_generation", return_value={"verified": 2})):
+                _, legacy_restored = restore_candidate_arm(
+                    previous, legacy_protocol, group, {"1": group}, legacy_destination, {},
+                )
+            self.assertEqual(legacy_restored["candidate_usage_sha256"], saved["files"]["usage"])
+            self.assertEqual(candidate_checkpoint_files(legacy_destination, 1)["usage"].read_bytes(), usage)
             paths["gateway"].write_text("")
             with self.assertRaisesRegex(ValueError, "checkpoint differs"):
                 restore_candidate_arm(previous, current, group, {"1": group}, destination, {})
