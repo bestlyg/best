@@ -1420,6 +1420,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 独立复判至 **91/118** 位用户。前 **90** 份原任务摘要逐条一致，第 **91** 题两侧均答对。原批次 **86/91** 对有效，候选 **53/86**、原生 MemOS OSS **47/86**。计入第 **68、79** 题已验证补跑后，**88/91** 对有效，双方 **54/88 对 47/88**（**+7.95** 个百分点，13 胜、69 平、6 负）。原批次 `ts-persona-verified-prefix-091.fvh9intw/verified.json` SHA-256 为 `9a8219ac3b5b7bc1bb1fb12d0e25372420df19eed23e0527ef16bdfd160d299a`，合并复算 `ts-persona-prefix091-recovered-068-079.dmi3kbmv/verified.json` 为 `69135d9d1e05706e6550007bddc572696d00cf0c70c89afefa9b27cbf0dce6c1`。
 
+独立复判至 **92/118** 位用户。前 **91** 份原任务摘要逐条一致，第 **92** 题两侧均答错。原批次 **87/92** 对有效，候选 **53/87**、同批原生 MemOS OSS **47/87**。计入第 **68、79** 题已验证补跑后，**89/92** 对有效，双方 **54/89 对 47/89**（**+7.87** 个百分点，13 胜、70 平、6 负）。原批次 `ts-persona-verified-prefix-092.d7usd237/verified.json` SHA-256 为 `bb6967ca9a23b90c7574e98c34fb3b5d3c439aab6ddd500d8e15afa0666a0b54`，合并复算 `ts-persona-prefix092-recovered-068-079.3x2rzw4i/verified.json` 为 `4d56421d605b4c8f3b3777e9baabb5eeacae910cd5e40624e9ce3476450fa3fd`。
+
 第 **20** 题已完成修复版 `54882ea` 的首个原生配对。候选完成 **117** 次形成模型调用，模型收件及同一历史下两侧原生判分均通过复核。**1/1** 对有效，两臂均答错，复用的原生 MemOS OSS 对照新增模型调用数为零。回执 `ts-persona-unicode-citation-backport.refwWJ5Y/020/verified.json` 的 SHA-256 为 `42c201403da0c07ef2c8ec8133b44d8fe5ac0bfaddb445bd43040b88bc807c83`。
 
 第 **83** 题在原冻结引擎的 **11** 次形成调用均有验证结果，随后复现与第 **20** 题摘要完全一致的 `Selector outside source`。复核 `ts-persona-candidate-formation-prefix083.9kRCBGfB/083/verified.json` 的 SHA-256 为 `8ab14b9b19d629cdf1b9aa0c3cb9d7e0e02357caa75122ef6bf8a73089b26495`。该题按形成错误选入补验，使用与第 **20** 题完全相同的候选冻结清单、共享限流和辅助模型，在原公开开发历史进行形成和作答。原生 MemOS OSS 复用原已核验配对臂。新进程已通过预检并进入候选形成。计划 `ts-persona-unicode-citation-backport-083.B98lTLMJ/plan.json` 为 `ed183b6851fe48279ba0f052853fd9990a7117d991c29337822d349d44987277`。
