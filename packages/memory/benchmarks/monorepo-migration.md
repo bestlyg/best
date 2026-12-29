@@ -1602,6 +1602,10 @@ LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下�
 
 检查点续跑完成 **1** 次形成请求后再次以 `RuntimeError` 结束。该请求通过网关响应核验，请求摘要与原失败前最后一条请求相同，均为 `15a9ecbc13a98a7cbed4195d6df6d6d09669b56748a7a40460bba146381a05b7`。续跑后仍有 **614** 条版本，召回调用为 **0**。`ts-longmemeval-position25-checkpoint.9fcfz8UD/archive/longmemeval-s.json` SHA-256 为 `515b61e3fe26675924a0d2d38ffa4b135a3877cae3d7f0f3e0ffb8494fbd6af2`。后续隔离诊断在宿主结构化响应入口记录异常类型、结束原因和输出字符数。
 
+结构化响应诊断再次发出同一请求。模型在 **2,048** token 上限处返回 `length`，其 **7,096** 字符正文无法解析为完整 JSON，宿主抛出 `TruncatedJSONError`。诊断回执 `ts-longmemeval-position25-checkpoint-diagnostic.Q0InrIva/structured-errors.jsonl` SHA-256 为 `fdd697d89f3ad83e0423e85fab8561e8d7759b840688447fd2f62400305f9b2d`，原生候选归档 `archive/longmemeval-s.json` 为 `4aa937d23501bfc8897c1dc07d34cce4f1f981efc01809e864e5a814364540a0`。
+
+`ts-longmemeval-position25-checkpoint-retry.GAROxoLx` 从同一已核验检查点启动隔离诊断。首发仍使用同一结构化提示和 **2,048** token，模型输出因触及上限而截断时，使用适配器已有的 **4,096** token 选配重试一次。输出回执显式记录诊断策略，冻结原生评分队列继续以原配置运行。
+
 全 **120** 份冻结公开开发历史的离线检查只在第 **9、25、58** 题找到该分隔符。第 **58** 题有 **495** 条来源，扫描时尚无候选归档。检查依据原历史字符，模型调用数为 **0**。回执 `ts-longmemeval-development-unicode-audit.f3l530st/verified.json` SHA-256 为 `ec6336cac993b818d0c33326e5a36826e3fa57b6c3c49108418bc6986ae1f4df`。第 **25** 题的候选库已写入 **477** 条原始来源。配对评分等待完整候选归档。
 
 第 **58** 题随后在 24 用同一 Node 运行时及原冻结装配进行前后对照。旧编码器复现请求帧拒绝。修复版完整写入 **495/495** 条真实来源，含分隔符的原文可逐字读回，模型调用数为 **0**。复核 `ts-longmemeval-position58-wire-preflight.RkZh3T4y/verified.json` SHA-256 为 `11057c842b7c92bf7bb36af1184b7ca7f4cefc6a820b5a4a7d87476270d30637`。
