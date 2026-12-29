@@ -985,6 +985,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 原调度的自动复判使用 Omni Python 环境，因缺少 AgentRL 导入失败。单独使用已固定的 DBBench Python 环境和原 MySQL 镜像，从头复判同一份 SHA-256 的全量快照，通过 **302** 条轨迹、**1,258** 次动作和 **945** 条执行收件复核。再次得到 **116/151 对 113/151**、**8 胜、138 平、5 负**。两份复判对应同一批 **151** 个配对。`ts-dbbench-native-audit-frozen-env.XZN9hHWD/verified.json` SHA-256 为 `7f2a4c2fe39ad506d57aaf85a0e03a78c17e2daf191691bd89f5ca3dfb94b46f`。
 
+组 **85** 的原生 MAGE 完成第一步后遇到本机商品服务拒绝连接，原生运行退出码为 **1**，没有共同评分回执。故障前保留 **33** 份网关收件。组 **85** 的隔离补跑已使用原冻结题、模型、预算与共享限流通过预检，原生运行契约逐字一致。目前等待候选臂有效回执，原队列及前置补跑释放商店后再运行。
+
+原故障 `ts-shopping-mage-qwen201-950d17e-guc_9y2j/mage-085.log` 的 SHA-256 为 `a0bc835cff6694a5224ed04b3696011d796f1fb782235a422c9c845bafe3dcef`。补跑 `ts-shopping-mage-group085-recovery.tap1sjj8/intent.json` 为 `843cd2f28f70297c59a8ce29f0dd30923abbd681ea6c003df1a47253ba1161b3`，同目录 `preflight-085/contract.json` 为 `181beac862dc784dbb9e9c4a22841ec26c6a3a3f556716a8529fd02c31eb64bc`。
+
 ### TypeScript OSBench 冻结前缀独立复核
 
 24 在 `ecb9f19` 上运行 TypeScript 内置 `qwen38-27b@2.0.1`。从 150 道冻结开发题中固定最先落盘的 **21** 道，按同一 `2026-W53` 题序在离线 Docker 环境重放 **42** 条原生轨迹，核对 **180** 次动作及全部官方判分。**21/21** 对共同有效，TypeScript 和同批原生 SkillNudge + streamICL 均为 **20/21（95.24%）**，逐题 **0 胜、21 平、0 负**。
@@ -1065,9 +1069,13 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 候选两题首轮注入 **42,557／41,429** 字符，分别含 **103／95** 条原文和两条示例。原生对照注入 **9,410／13,664** 字符。在已复判前缀上，候选和对照的首轮注入字符中位数为 **41,930／9,691**。该观察用于定位最终动作分歧，尚未测量缩减记忆对官方成功率的影响。使用的默认装配原始快照 `default/os-snapshot.json` SHA-256 为 `b0c05b58ee0effc16f59bdd832e58658f34b655d7724c6c608464efca7101939`。
 
-在 24 将 [ALFWorld 开发轮已使用的原文条数上限](action-formation.md#按原文条数消融组装) 转移至 OSBench，使用 [独立实验配置](../examples/configs/advanced_v2_action_source_limit.toml)。冻结 SDK 仍为 `ecb9f19`。装配只增加 `composer.options.source_limit = 12`。同一 TypeScript 引擎的合成全链路验证中，原文交付 **24→12** 条。实验固定原 `2026-W53` 公开开发题序的前 **20** 题，从空状态运行，沿用原生提示、模型、SkillNudge + streamICL 对照、共享生成限流、**48,000** 字符预算与 **160** 条总上限。试验已经进入原生评分，当前尚无配对分数。
+在 24 将 [ALFWorld 开发轮已使用的原文条数上限](action-formation.md#按原文条数消融组装) 转移至 OSBench，使用 [独立实验配置](../examples/configs/advanced_v2_action_source_limit.toml)。冻结 SDK 仍为 `ecb9f19`。装配只增加 `composer.options.source_limit = 12`。同一 TypeScript 引擎的合成全链路验证中，原文交付 **24→12** 条。实验固定原 `2026-W53` 公开开发题序的前 **20** 题，从空状态运行，沿用原生提示、模型、SkillNudge + streamICL 对照、共享生成限流、**48,000** 字符预算与 **160** 条总上限。试验已经进入原生评分。
 
 回执目录为 `ts-osbench-original-source-cap.1Bev00UO`。`plan.json` SHA-256 为 `43a48d8623ec8ea2ec6569b0db868a00371abe88d0ebba978ed732cacbfd554b`，`assembly.json` 为 `aa834ceabaec638ed4682f489936cc6369ce2b64817220ea2024ab5ca35798fb`。前两次预检在旧版桥接元数据与配置摘要核验处退出，均未调用原生生成。最终启动按冻结桥接的字段和序列化顺序完成核验。
+
+原文条数上限试验的前 **10/20** 题已独立复判。原 Docker 环境重放双方 **20** 条轨迹、**77** 次动作，**10/10** 对共同有效，TypeScript 与同批原生 SkillNudge + streamICL 均为 **9/10**，逐题同分。另与冻结默认装配的相同 **10** 题对齐，四臂都有效且各得 **9/10**。候选首轮入模记忆字符数中位数由 **7,690.5** 降为 **3,830**，本批实际交付原文每次最多 **10** 条。两批原生对照的首轮记忆也有差异，中位数分别为 **4,776.5** 和 **3,538.5**。受控试验继续按原计划评分。
+
+独立回执 `ts-osbench-original-source-cap-prefix-audit.1ewrdJH6/verified.json` 的 SHA-256 为 `4eabc41b1706c773909bbb377978e26745e497557b1218fddb0af90fac68b144`，同题比较 `comparison.json` 为 `9b477fcc8830b3fc41355dd5d44e1e0af98ccc4b34b7499f9579fb5780088978`，固定前缀原收件 `prefix.json` 为 `61c63f0325a9dcf62b2d820649b6098e40aa1884332c5faa8acbf595cb68264c`。首次独立复判使用了冻结计划中不存在的选择字段，退出时尚未启动重放。修订版以原计划的题目序列和实际筛选协议完成预检与复判。
 
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
