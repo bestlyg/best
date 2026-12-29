@@ -1093,7 +1093,7 @@ Search 评估器提供 `--duplicate-first-tool-omission`。触及既定输入预
 
 复放目录 `ts-search-duplicate-tool-transport-replay-v2.ThdhYKlN` 的 `verified.json` SHA-256 为 `ca4ac9244caa2d9ce446d8a90e4bd7f833ae8b9349e056b400b4284d4098828a`，同目录 `replay.py` 为 `904fa653ecf5f178bfc22797e65b52d57d6ca25c039f50e5ac2623cd2521958b`。首次复放 `ts-search-duplicate-tool-transport-replay.LpS68j3U` 因存档工具对象的文本序列化与运行时表示不同而中止，原失败日志已保留。新回执记录裁剪策略，完整侧和原生答案过长的步骤均可独立重建省略位置和输入计数。离线评估回归通过 **172** 项测试及 **27** 个子测试。
 
-原生开发对照采用已登记抽样器的 `2027-W07/quick`，冻结完整开发组 **487**。回移植 `fd7cfa4` 在原 `0e01829` 提交上只修改 Search 评估器和回归用例。先用原省略顺序，再用重复优先顺序，每轮从空状态运行相同的 TypeScript SDK 与原生 BM25。使用相同题序、原生提示、模型、裁判、索引和共享生成限流。预检已核对题单、分词器、候选配置和实际 SDK 版本，控制器等待前序 `W06` 结束。计划 `ts-search-duplicate-tool-W07.8kJDRTyf/plan.json` 的 SHA-256 为 `c7c9b59bb1158a1c78b3503ece993e7266a4fa8a323b3016b39d9a8971f32c6e`。原生作答与分数待核验。
+原生开发对照采用已登记抽样器的 `2027-W07/quick`，冻结完整开发组 **487**。回移植 `fd7cfa4` 在原 `0e01829` 提交上只修改 Search 评估器和回归用例。先用原省略顺序，再用重复优先顺序，每轮从空状态运行相同的 TypeScript SDK 与原生 BM25。使用相同题序、原生提示、模型、裁判、索引和共享生成限流。零模型调用预检运行原生 CLI 的协议装配，核对候选配置、分词器和题序，并确认两种裁剪方式有各自的原生对照指纹。前序 `W06` 结算后已启动原顺序评分。首个等待进程在作答前退出，留下原计划。新计划 `ts-search-duplicate-tool-W07-v2.zJTJSK53/plan.json` 的 SHA-256 为 `6ce5c9efd2795dcc044636ae0659602e1cadb7b442b2f142925e0b2ac66f33b2`，同目录 `launch.py` 为 `1237b5d63b776fec358c37bc8737d396d5e1ec12573fc14d0bb4e2dddb439321`。两种方式的原生分数待独立复判。
 
 #### 从已摘录来源补入连续原文
 
@@ -1108,6 +1108,8 @@ TypeScript `2cc72e4` 为 `recall.pipeline` 加入 `match_span_context_chars`。�
 评估机沿用已归档的 Search 公开开发组 **865、1176** 的末题查询、候选库及本地 E5。使用实际 TypeScript 召回入口逐字复现已有向量摘录，再只启用区间两侧各 **1,600** 个 UTF-16 字符位置的扩展。实际入模分别从 **4,806、3,204** 字符增至 **17,606、14,404**，全部 **10** 个原命中区间仍在同一来源版本中，扩展后的交付可按所记原文区间逐字重建。两次回放均在原 **48,000** 字符预算内，无新增作答或判分调用。`ts-search-match-context-replay.CmSdBU5t/verified.json` 的 SHA-256 为 `e249c51ead29c57a753b4d4ae4b07ae10c280d95f1fd0b302ad94cc7d36bff62`。
 
 冻结开发轮次 `2027-W06/quick` 按原抽样器选到完整组 **520**。TypeScript `2cc72e4` 已与原生 BM25 开始配对，使用原生任务顺序、提示、模型、裁判及共享生成限流。计划 `ts-search-match-context-W06.JUs6qgFB/plan.json` 的 SHA-256 为 `1c5db2a9098fde1652199e6b8509288af41176c5faba0a674d522e8019bc12ae`。
+
+组 **520** 已独立复判，**1/1** 组共同有效。两臂各完成 **10** 步，**PS 与 SR 均为 0%**。TypeScript **170** 次 Agent 请求中 **41** 次省略工具返回，原生 BM25 **189** 次中 **27** 次。`verified.json` 的 SHA-256 为 `49e2ef56792edea72b3938e97025c69a412ae9d318988a7f7bc6ed987280e995`，原始 `native/search.json` 为 `d2a77f6dd13dfe83b49509f694bcf917eee2e57fb0d5864bfb863267464ffaf5`。
 
 ### MemoryArena Math 与 Physics 共享生成限流
 
