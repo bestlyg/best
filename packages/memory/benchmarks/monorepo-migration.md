@@ -945,11 +945,19 @@ TypeScript `d40481a` 使 `budget.compose` 的 `fit_min_chars`、`remainder_windo
 
 余量补窗的原生配对按预定的 `2027-W04/quick` 抽取完整公开开发组 **50**。第一次预检使用的 Python 路径缺少 `rank-bm25` 包元数据，作答前退出。补齐上一批使用的依赖目录，核对 `rank-bm25 0.2.2` 与 `tiktoken 0.12.0` 和原生对照一致后复用同一冻结抽样、候选、配置、原生提示及共享限流。新进程已进入评分，计划 `ts-search-remainder-quick-W04-retry.RIVShGE6/plan.json` 的 SHA-256 为 `1eaa3bbf76580573e79cbcb9f287ba6282dc1f4cb7d690f6d2fa4aa450977f39`，首份预检计划为 `181feed7c0ef49b55c23d1bec188d2b23f9dd631f5d22d8a03e5167bc0a74c5c`。
 
+第 **50** 组的原生回执已离线复判。原控制器比较题单的元组与 JSON 数组时退出，独立入口用同一规范化题序重放并核对原装配仅改变预算组装选项。候选第 **6** 步和原生 BM25 第 **1** 步均只有工具调用，官方原生回退结果分别为 **2,559,032** 和 **9,037,027** token，超过裁判上下文，**0/1** 组共同有效。原回执 SHA-256 为 `a9123bfe71981b2cd7379b9cb8f16027f4c1e2accebdf7da302d08c9171b48c3`，独立复判 `ts-search-remainder-W04-audit.Zp7s4zhH/verified.json` 为 `57657efbdd2b7c4918c7b1d3bcd5375e3e97e2bf30524196fccb231cc02514d2`，新增模型调用数为零。
+
 现有向量摘录配置已在 `02f94dd` 上走原生 `2027-W03/quick`，按已登记抽样器固定公开开发组 **865**，与同批原生 BM25 配对。沿用原生提示、判分、模型、预算和共享生成限流。控制器 `ts-search-vector-projection-quick-W03.Ox55onUE` 已启动评分，`plan.json` SHA-256 为 `4c05587523222b047ff7191c4d4bd3d559ae81f4f2f768412a24c7a035593494`。原 **110** 组开发批次继续执行。
 
 该组两臂完成 **7** 步，独立复判 **1/1** 组有效。TypeScript **PS 0%、SR 0%**，同批原生 BM25 **PS 14.29%、SR 100%**。原控制器比较内存中的元组与已序列化 JSON 数组时提前退出。核对序列化后的题单、原生协议和实际向量配置后，直接使用留存原件离线复判，新增模型调用数为零。原生配对 SHA-256 为 `9ac5cd2633dc8721bedc9f9b72d3c246fa57c8173d70bcacf8fe915ad04fdfc3`，独立复判 `ts-search-vector-projection-W03-audit.sfRpXzaH/verified.json` 为 `e9f07125c7d34e16cf31a4d5de2735b64af87636b023e50dc6865cb17c2ee471`。
 
 同一组的逐步收件显示，候选第 2 至第 7 步都有历史交付，分别包含 **801、1,602、2,403、3,204、4,005、4,806** 字符。候选请求共 **85** 次，原生 BM25 共 **55** 次。候选第 4 步在 **35** 次调用中有 **11** 次因输入预算省略工具结果，累计省略 **135** 次，其他步骤未触发省略；原生 BM25 全组未触发。最终一步两臂各调用 **8** 次且均未触发省略，只有原生 BM25 答对。该回执保留步骤、预算和判分，模型调用数为零。离线诊断 `ts-search-vector-projection-W03-transport-audit.vUx9ywy0/diagnostics.json` SHA-256 为 `426be8bfbb1bbf84c747e5bc4b8b2565c6aa5c1619e7afc992e2459161ed21fa`。
+
+#### 从已摘录来源补入连续原文
+
+TypeScript 的 `budget.compose` 新增 `remainder_include_projected`，默认关闭。启用后，因总字符预算落选的已摘录来源可参加余量补窗。窗口只在已选片段内部取连续区间，原文坐标、来源配额、条数和实际渲染费用沿用原组装入口。保留已交付证据的顺序。SDK 用例验证跨过原文间隔的摘录、带补充平面字符的来源、引用白名单和撤回。
+
+24 用真实 TypeScript 组装器回放 Search 组 **865** 已归档的 **6** 份非空入模，固定原候选顺序、原问题和 **21** 条实际摘录，补窗上限固定为 **384** 字符。容量分别为 **512、1,024、2,048、48,000** 字符时，两臂交付条数为 **0→6、6→6、11→15、21→21**。每条新补窗均从原始来源版本和范围逐字重建，实际渲染未超空间，已交付前缀逐条一致。回放模型调用数为零，原生任务胜率尚待实际配对。回执 `ts-search-projected-remainder-replay.8d5hvlE8/result.json` SHA-256 为 `d3d1f43ac175d2e27d4e5d77e57aaccb5f7913de4837c0af3c76aee48eaf5dc5`。回归通过 **67** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试。
 
 ### MemoryArena Math 与 Physics 共享生成限流
 
@@ -1067,6 +1075,8 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 观察前缀试验独立复判至 **6/20** 题。前 **4** 题原始记录逐条一致，新增两题中一题两臂均通过，另一题两臂均失败。累计 **6/6** 对有效，TypeScript 与同批原生 SkillNudge + streamICL 各 **5/6**，逐题持平。重放 **12** 条轨迹和 **50** 次动作，官方判分与归档一致。复核 `ts-osbench-observation-prefix-W05-audit-after04.DStvihtL/verified.json` SHA-256 为 `2d900b7a8df682ad86a628417d7615d5deb90f35b4cc5eae5d245f3594bd3b5e`，同目录 `os-snapshot.json` 为 `5b07f4336fd92a941708109b59339e8b4fbd64785681cf3f4ca388d70c121a85`。
 
 观察前缀试验独立复判至 **13/20** 题。前 **6** 题原始记录逐条一致。累计 **13/13** 对有效，TypeScript **12/13**，同批原生 SkillNudge + streamICL **11/13**（1 胜、12 平、0 负）。累计核验 **26** 条原生轨迹和 **104** 次动作。复核 `ts-osbench-observation-prefix-W05-audit-after06.fcwTok6s/verified.json` SHA-256 为 `cb5480c2c12c23a5e26c7922e477883c4b26b795445fb0535cf005a1f83262b4`，原始快照为 `0465d6f9e58784c74f2d33e9a710cbdeec986cb99da8aad1814b12a0200b2206`。
+
+观察前缀试验独立复判至 **15/20** 题。前 **13** 题原始记录和判分保持一致。新增两题两臂均通过，累计 **15/15** 对有效，TypeScript **14/15**，同批原生 SkillNudge + streamICL **13/15**（1 胜、14 平、0 负）。累计核验 **30** 条轨迹与 **121** 次动作。复核 `ts-osbench-observation-prefix-W05-audit-after13.Ag9oSYC8/verified.json` SHA-256 为 `1cb9e27a79d7c72ed63614b94776fe6154023bcaab5af9b4f013788802f1ce81`，原始快照为 `e1974a9d953bb6bea4be0cb7df7e193420217229938db9f4efbfd40ec62cdd81`。
 
 #### 在剩余轨迹预算内扩展工具观察
 

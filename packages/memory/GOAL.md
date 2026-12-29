@@ -146,19 +146,21 @@ FactCon 262K 多跳的 TypeScript 事实路径离线复核在 24 完成。固定
 
 ## 当前优先工作
 
+- TypeScript `30c71bc` 支持从预算拒绝的已摘录来源中补交一个连续原文窗口。24 用 Search 冻结归档的 **6** 份实际非空入模回放，合计 **21** 条摘录。在 **512、2,048** 字符容量试验中分别补交 **6、4** 条原文窗口，全部按原始版本坐标重建。**48,000** 字符下两臂逐题一致。该选项默认关闭。[回放与预算边界](benchmarks/monorepo-migration.md#从已摘录来源补入连续原文)
+
 - TypeScript 周期技能处理器新增剩余轨迹预算选配。24 用实际 SDK 重放 ALFWorld **120** 条和 OSBench **55** 条公开开发轨迹。ALFWorld 搭配末步保留时仍交付 **1133** 步和 **120/120** 条末步观察，同时扩展 **961** 条已选工具观察。OSBench 保留 **148/148** 步并扩展 **148** 条观察。ALFWorld `bf0ff2d` 已独立复判与回放无场景交集的开发序列前 **3/20** 局，**3/3** 对有效，TypeScript 和同批原生 SkillNudge + streamICL 各 **2/3**，逐局持平。[预算策略和 SDK 回执](benchmarks/monorepo-migration.md#在剩余轨迹预算内扩展工具观察)
 
-- TypeScript 周期技能处理器支持在既有观察字符上限内读取工具输出的正文前缀。OSBench 冻结开发归档的 **55** 条轨迹中，原 **148** 条工具观察的首行全部相同。离线复放扩充了 **148/148** 条观察，保留全部 **148** 步和 **55** 条末步观察。ALFWorld 的同预算复放交付步骤 **1133→909**，末步观察 **76→45**。OSBench 的连续 **20** 题开发选配已独立复判 **13/20** 题，**13/13** 对有效，TypeScript **12/13**，同批原生 SkillNudge + streamICL **11/13**（1 胜、12 平、0 负）。[工具观察复放与原生配对](benchmarks/monorepo-migration.md#周期技能形成读取工具输出前缀)
+- TypeScript 周期技能处理器支持在既有观察字符上限内读取工具输出的正文前缀。OSBench 冻结开发归档的 **55** 条轨迹中，原 **148** 条工具观察的首行全部相同。离线复放扩充了 **148/148** 条观察，保留全部 **148** 步和 **55** 条末步观察。ALFWorld 的同预算复放交付步骤 **1133→909**，末步观察 **76→45**。OSBench 的连续 **20** 题开发选配已独立复判 **15/20** 题，**15/15** 对有效，TypeScript **14/15**，同批原生 SkillNudge + streamICL **13/15**（1 胜、14 平、0 负）。[工具观察复放与原生配对](benchmarks/monorepo-migration.md#周期技能形成读取工具输出前缀)
 
 - InfBench 第 **13** 题默认分组的第 **57** 次摘要请求在 **1,024** 和 **2,048** token 两档均触及输出上限。保留前 **56** 份逐条验签的摘要，在原冻结分组上启用有条件的 **4,096** token 重试。补跑完成 **58** 个摘要请求并通过同题原生配对复判。后续评估回执可直接记录失败摘要的请求摘要和回调异常类型。[失败边界与恢复](benchmarks/monorepo-migration.md#infbench-按字符预算组织摘要分组)
 
 - TypeScript `1ab117a` 为 `relevant.section` 增加可选的通用 BM25 章节评分。固定 ReDial 全 **200** 题候选已交付来源、顺序和预算，事后字面参考片名覆盖由 **116** 次增至 **122** 次，入模字符中位数由 **47,809** 降至 **38,877.5**。原文交付离线回放使用公开开发历史。回移植版 `bff48fc` 在 `2027-W04/check-20` 完成 **20/20** 对独立复判，Recall@5 **17.50% 对原生 MemOS OSS 9.17%**（**+8.33** 个百分点，2 胜、17 平、1 负）。与已复判旧批重合的 **10** 题上，新候选 **10.00%**，旧候选 **0%**，两次原生对照各 **10.00%**。全量 **200** 题复跑已进入评分，前 **24** 题全部有效，两臂 Recall@5 均为 **10.42%**。同题旧候选 **6.25%**，两个批次的原生对照逐题同分。[原生证据核对和离线对比](benchmarks/memoryagentbench-redial-transfer-report.md#typescript-默认装配的-200-题复判与章节选材扩测)
 
-- TypeScript `d40481a` 接通 `budget.compose` 已有的排名截窗和余量补窗选项。启用后按原文连续区间截取并复核实际渲染开销、来源配额和条数。24 用冻结 Search 原存储复放，原候选空交付，余量补窗交付一条 **768** 字符原文，含渲染开销共 **769** 字符。该回执只覆盖入模证据准备。按下一公开开发轮次 `2027-W04/quick` 冻结的第 **50** 组已与原生 BM25 开始配对，沿用原生提示与共享限流。[冻结回放与验证](benchmarks/monorepo-migration.md#memoryarena-search-共享生成限流)
+- TypeScript `d40481a` 接通 `budget.compose` 已有的排名截窗和余量补窗选项。启用后按原文连续区间截取并复核实际渲染开销、来源配额和条数。24 用冻结 Search 原存储复放，原候选空交付，余量补窗交付一条 **768** 字符原文，含渲染开销共 **769** 字符。该回执只覆盖入模证据准备。按公开开发轮次 `2027-W04/quick` 冻结的第 **50** 组已离线复判。两臂均未输出文本作答，原生回退结果超过裁判上下文，**0/1** 组共同有效。[冻结回放与验证](benchmarks/monorepo-migration.md#memoryarena-search-共享生成限流)
 
 - TypeScript `285c818` 修复预算回退再次截取已摘录原文时的来源坐标。回归经实际召回入口验证一段跨原文间隔的摘录，按原文 UTF-16 区间及可选 Unicode 码点区间均可重建同一段正文。**62** 项 TypeScript、**451** 项 Python／跨语言测试及 **80** 个子测试通过。[回归与坐标说明](benchmarks/monorepo-migration.md#typescript-多阶段段落筛选的原文坐标)
 
-- TypeScript `02f94dd` 修复 Unicode 码点与 JavaScript 字符串下标混用造成的向量摘录错位。24 已核验只切换 `vector.options.project_matches` 并冻结 ReDial、EventQA 各 **20** 道公开开发题。全文与向量摘录沿用原生提示、模型、预算及共享限流，同一面板复用复判通过的原生 BM25 对照。实验等待上一批原生对照结算。[配置与题单回执](benchmarks/memoryagentbench-redial-transfer-report.md#typescript-向量摘录开发试验)
+- TypeScript `02f94dd` 修复 Unicode 码点与 JavaScript 字符串下标混用造成的向量摘录错位。24 已核验只切换 `vector.options.project_matches` 并冻结 ReDial、EventQA 各 **20** 道公开开发题。全文与向量摘录沿用原生提示、模型、预算及共享限流，同一面板复用复判通过的原生 BM25 对照。ReDial 两种候选均已完成 **20/20** 对独立复判，Recall@5 均为 **24.17%**，低于该批复用的原生 BM25 **33.33%**。EventQA 全文候选与同批 BM25 已复判 **20/20** 对，各 **18/20**，向量摘录继续评分。[配置与题单回执](benchmarks/memoryagentbench-redial-transfer-report.md#typescript-向量摘录开发试验)
 
 - TypeScript `bc47217` 修复多次段落筛选时的摘录坐标。后续筛选读取当前保留的原文区间，交付继续记录来源坐标。24 用 ReDial 和 EventQA 六份冻结公开开发历史的 **18** 条来源验证候选筛选、交付筛选和最终引用，全部通过。该回放只核对正文与坐标，模型调用数为零。[段落复放回执](benchmarks/monorepo-migration.md#typescript-多阶段段落筛选的原文坐标)
 
