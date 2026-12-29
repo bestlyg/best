@@ -728,7 +728,11 @@ MemoryAgentBench 的 `--completed-prefix` 复判保留原评分窗口并验证�
 
 第 **9** 题第二次运行在形成阶段退出，仍为 **0/1** 对共同有效。该次原生 MemOS OSS 单侧 F1 **16.22%**，独立复算回执 `ts-infbench-window09-formation-resume.8b0SSQ0N/question-009/independent-native.json` SHA-256 为 `4a0d226e3cc8dc823034ecc66a59dfa32fe5304bd0e2cd5086bf5455d38e6489`。最新离线复放逐一核验 **19** 次已保存摘要响应，定位下一条尚无响应、长 **32,069** 字符的原摘要请求。复核 `ts-infbench-window09-second-replay.8RZDyeav/verified.json` SHA-256 为 `de0501bbc3506c57751511bf4715b726824b3f2f8d24179ebcfcbb2977e9282a`。从该断点按原冻结协议在 `ts-infbench-window09-verified-continuation.Y2yWY5QG` 启动续跑，保留此前两次尝试。
 
-第 **9** 题续跑完成，形成日志共保存 **46** 份摘要响应。独立复判 **1/1** 对有效，TypeScript 摘要树加原文摘录 F1 **59.73%**，同批原生 MemOS OSS **17.31%**（**+42.42** 个百分点）。双方生成终止原因均为 `stop`，使用原冻结模型、48,000 字符预算和 160 条检索上限。`ts-infbench-window09-verified-continuation.Y2yWY5QG/question-009` 内 `infbench.json` 的 SHA-256 为 `8deb0da1c774ad6dd719a032b5ac6ec06e0ff383022c17875177c3e3b4ec2e70`，`independent-native.json` 为 `932abd230077c05bb6b5ca9c5f036dae336e3f196e8968d146c852f1df4c4f00`。该回执保留两次形成失败的尝试。第 10 题仍等待原生检索。
+第 **9** 题续跑完成，形成日志共保存 **46** 份摘要响应。独立复判 **1/1** 对有效，TypeScript 摘要树加原文摘录 F1 **59.73%**，同批原生 MemOS OSS **17.31%**（**+42.42** 个百分点）。双方生成终止原因均为 `stop`，使用原冻结模型、48,000 字符预算和 160 条检索上限。`ts-infbench-window09-verified-continuation.Y2yWY5QG/question-009` 内 `infbench.json` 的 SHA-256 为 `8deb0da1c774ad6dd719a032b5ac6ec06e0ff383022c17875177c3e3b4ec2e70`，`independent-native.json` 为 `932abd230077c05bb6b5ca9c5f036dae336e3f196e8968d146c852f1df4c4f00`。该回执保留两次形成失败的尝试。
+
+第 **10** 题完成原生检索后的首轮配对，在候选生成答案前因形成阶段 `RuntimeError` 中止。**0/1** 对共同有效，同批原生 MemOS OSS 单侧 F1 **5.97%**，生成终止原因是 `length`。以原分块依赖和冻结协议离线回放 **131** 个原始分块，核验了现有 **107** 份摘要响应。下一条摘要请求的输入为 **4,467** 字符，记录中缺失响应。按同一评估协议、原生提示、模型、48,000 字符预算和 160 条检索上限，已从该断点在 `ts-infbench-window10-verified-continuation.5JL2DW4a` 启动续跑。
+
+首次作答回执 `ts-infbench-ready-native-window09-10.HJbXODbt/question-010/infbench.json` 的 SHA-256 为 `53dc2a9164b8ad5a1ac301cdf22d09b8fb6efe7b3f6ff13698c583f674e59ad3`。离线回放 `ts-infbench-window10-formation-replay.QvaBY4xD/verified.json` 的 SHA-256 为 `d8e334f09f8fd1eb0c3c22b8b2748cc119d798add961eaa07f74524aa5b30260`。
 
 #### InfBench 首题形成恢复
 
@@ -1217,6 +1221,10 @@ MemOS OSS 复核 `ts-locomo-memos-second-history-audit.pQla5K7f/memos-verified.j
 第二份 MemOS OSS 历史 `conv-43` 已复判 **32/178** 题，前 **24** 对原始回执逐条一致，累计核验 **62** 份原生作答收件。**30** 对共同有效，TypeScript **28/30（93.33%）**，同批原生 MemOS OSS **24/30（80.00%）**，差 **+13.33** 个百分点（6 胜、22 平、2 负）。另 2 对因原生 MemOS OSS 达到作答上限且未返回答案而无效。独立复核 `ts-locomo-memos-second-history-expanded.mjErPT4U/memos-verified.json` 的 SHA-256 为 `5d0e8f29aa02be2a09427dc3280764e486856bc1bcbafdcd8d10471a96126b48`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
+
+Counterparts Conan 的两段冻结公开开发历史现已完成 **330/330** 题。前 **269** 条原始记录和评估协议与前次存档一致。离线审计核验 **653** 份作答收件。**318** 对共同有效，**12** 对无效。TypeScript `950d17e` **274/318（86.16%）**，同批原生 Counterparts Conan **262/318（82.39%）**，相差 **+3.77** 个百分点（27 胜、276 平、15 负）。McNemar 精确检验 `p=0.0884`，按历史重抽的探索性 95% 区间为 **0.00 至 +8.22** 个百分点。项目主对照 MemOS OSS 仍按原题序结算，独立留出继续封存。
+
+成对评分目录 `ts-locomo-counterparts-closed.zokb8dc1/paired` 中，`native.json` SHA-256 为 `d40654d83e913ebe16a52de39cea96329136151e08df5cc545568afee2d834d6`，`verification.json` 为 `d05c75781453f7602b797c40285e354d569b26193fbd50ba6b8aff5d6ef00441`。
 
 #### 按会话组织已选证据
 
