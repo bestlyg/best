@@ -682,6 +682,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 隔离第三份历史在原生 MemOS 写入阶段触及本机 HTTP **1,800 秒**读取时限。回执锁定 **148** 条来源、**304** 条生成和 **798** 条辅助收件，写入阶段没有完成签章，**0/100** 条检索通过。失败复核 `ts-eventqa-storage-recovery-after200.9hwaxVqA/history-02/verified.json` SHA-256 为 `b6c3ed8b14247c152eb5906ab38643f1abda579a77a1faad95c1063cb9ed5eef`。已从原先复判的 **200** 条检索快照启动隔离补跑，只对 `/product/add` 将读取时限调至 **5,400 秒**。远端模拟传输核对写入、检索及存储探针各自的限制，原生 worker 契约通过逐字段核验。取证计划 `ts-eventqa-native-add-read-recovery.2Nx75T7g/plan.json` 为 `4fc9208a202f4d4f1f722a6d29eaf230e47ff1e52cb938901066ed301bb7525e`。新版评分控制器保留已结算的两份历史，并等待前置控制器退出和新检索通过严格核验。其计划 `ts-eventqa-native-add-score.yD8UofSy/plan.json` 为 `be525b9afe4c3fb6bcda667121e6d80ff058ae7492de77f9dfcf172d5faab9a1`。
 
+该评分控制器在离线检索预检中退出。评分脚本按结果目录的父级定位生成闸门。增加隔离层后，算出的路径指纹与原生检索回执不符。重新从评估机的回执根目录定位原共享闸门，核对闸门指纹、候选归档、前 **200** 条检索及两份原评分回执后，`ts-eventqa-native-add-score-gate.LkRF532m` 通过离线预检。旧第三份历史依然是 **0/100** 条可用检索，控制器等候隔离取证完成。失败发生在评分开始前。修复后计划 `plan.json` SHA-256 为 `28dc9b9ae320f4a44b6f9a8918bfbde848edefebe8d07cffe02f24c10830cf5d`，第三份历史的离线预检回执 `check-02-a31b10da574e/reference-check.json` 为 `3a327e1721a07cf3e6fd33934f1e7603388a092bbe382a2b17f3a799cf3e5bc0`。
+
 ### InfBench 摘要树归档与原生检索的分块复核（2026-12-28）
 
 24 用 TypeScript `29901d2` 的原始依赖复算了与本轮 MemOS OSS 前缀重合的三份公开开发历史，六份历史原生判分均一致。该树归档对应检索上限 **10** 条、裁判输出上限 **4,096** token。本轮同环境 MemOS 配对冻结上限为 **160** 条和 **8,192** token。
