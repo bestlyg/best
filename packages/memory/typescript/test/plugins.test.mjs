@@ -646,6 +646,35 @@ test("configured section selection retains original ranges and respects withdraw
   assert.deepEqual(await app.engine.recall(grant, "beacon audit", 160), []);
 });
 
+test("configured BM25 section scoring weighs term frequency and section length", async (t) => {
+  const long = "Entry [old]\n🧭 beacon " + "background ".repeat(24) + "\n";
+  const short = "Entry [new]\nbeacon beacon reviewed.\n";
+  const archive = source("ranked-sections", long + short);
+  for (const [scoring, expected, startChar] of [
+    [undefined, long, 0], ["bm25", short, long.length],
+  ]) {
+    const base = defaultConfig();
+    const app = await assemble({
+      ...base,
+      bindings: [
+        ...base.bindings.map((binding) => binding.name === base.recall ? {
+          ...binding,
+          dependencies: { ...binding.dependencies, passage_filters: ["selected_section"] },
+        } : binding),
+        {
+          name: "selected_section", pluginId: "relevant.section",
+          options: { heading: "Entry [", ...(scoring ? { scoring } : {}) },
+        },
+      ],
+    });
+    t.after(() => app.close());
+    await app.engine.observe(grant, space, [archive]);
+    const [hit] = await app.engine.recall(grant, "beacon", 500);
+    assert.equal(hit.text, expected);
+    assert.deepEqual(hit.spans, [{ startChar, endChar: startChar + expected.length }]);
+  }
+});
+
 test("summary frontier keeps ordered lineage, retains a fitting suffix and counts JSON escapes", async (t) => {
   const engine = await open(t);
   const inputs = [source("b", 'a"😀'), source("c", "bb"), source("d", "cc")];
