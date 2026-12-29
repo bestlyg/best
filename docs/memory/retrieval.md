@@ -58,6 +58,8 @@ TypeScript 向量后端可通过 `maxChunksPerRef` 声明单版本的分块上�
 3. **重排不等于权限过滤**：Node `reranker` 返回有序引用，未排到的合法项会按原序补回；Python 最终交付前仍由 `RecallSession.finalize` 统一复核版本与依赖。
 4. **预算组装**：`budget.compose` 计入正文、标题/格式开销、来源覆盖与条数限制；长原文放不下时可由 `overflow.excerpt` 定位命中窗口。
 
+TypeScript 的 [`source_projection.compose`](./plugins/source_projection-compose) 可配置 `global_lineage_rank = true`。启用后，派生证据使用去重后总序中的名次计算来源加分。默认使用派生证据内部的名次。原话的直接相关性仍按原话内部的名次计入，来源加分要求派生引文被当前可交付区间覆盖。
+
 ## 排查退化顺序
 
 固定题单、版本、授权、模型与预算，每次只换一个环节，依次检查：① 正确依据是否进入候选 → ② 选片与组装是否裁掉关键否定词或时间 → ③ 同正文下模型作答是否稳定。

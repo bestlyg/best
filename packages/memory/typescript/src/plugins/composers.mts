@@ -326,6 +326,7 @@ export class SourceProjectionComposer implements EvidenceComposer {
     readonly options: {
       retainDerived?: boolean;
       restoreSourceRank?: boolean;
+      globalLineageRank?: boolean;
     } = {},
   ) {}
 
@@ -335,6 +336,7 @@ export class SourceProjectionComposer implements EvidenceComposer {
   ): Promise<Evidence[]> {
     const projected = this.ranker.projectOrdered(ranked, {
       retainDerived: this.options.retainDerived ?? false,
+      globalLineageRank: this.options.globalLineageRank,
       uncoveredCitations: request.uncoveredCitations,
     });
     const selected = [...(await this.delegate.compose(request, projected))];

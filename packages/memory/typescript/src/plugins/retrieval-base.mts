@@ -1165,12 +1165,12 @@ export class SourceProjectionRanker implements Ranker {
     orderedInput: readonly Evidence[],
     options: {
       retainDerived?: boolean;
+      globalLineageRank?: boolean;
       uncoveredCitations?: ReadonlySet<string>;
     } = {},
   ): Evidence[] {
     const ordered = uniqueEvidence(orderedInput);
     const originals = ordered.filter((item) => isSource(item.ref));
-    const derived = ordered.filter((item) => !isSource(item.ref));
     const directScores = new Map<string, number>();
     originals.forEach((item, idx) =>
       directScores.set(refKey(item.ref), 1 / (this.k + idx + 1)),
@@ -1182,7 +1182,11 @@ export class SourceProjectionRanker implements Ranker {
       }
     }
     const lineageScores = new Map<string, number>();
-    derived.forEach((item, idx) => {
+    let derivedRank = 0;
+    ordered.forEach((item, idx) => {
+      if (isSource(item.ref)) return;
+      derivedRank += 1;
+      const rank = options.globalLineageRank ? idx + 1 : derivedRank;
       const uncovered = windows.size
         ? uncoveredTextCitations(windows, item.sourceSelectors)
         : new Set<string>();
@@ -1195,7 +1199,7 @@ export class SourceProjectionRanker implements Ranker {
           !options.uncoveredCitations?.has(pairKey) &&
           !lineageScores.has(sKey)
         ) {
-          lineageScores.set(sKey, 1 / (this.k + idx + 1));
+          lineageScores.set(sKey, 1 / (this.k + rank));
         }
       }
     });

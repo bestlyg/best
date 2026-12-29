@@ -1578,6 +1578,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           {
             retainDerived: opt<boolean>(cfg, "retain_derived", false),
             restoreSourceRank: opt<boolean>(cfg, "restore_source_rank", false),
+            globalLineageRank: opt<boolean>(cfg, "global_lineage_rank", false),
           },
         ),
     )

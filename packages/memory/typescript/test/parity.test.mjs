@@ -28,6 +28,7 @@ import {
   MilvusVectorIndex,
   OpenAIEmbeddingModel,
   OpenAIModel,
+  PluginRuntime,
   QWEN_PRESET,
   QdrantVectorIndex,
   RecallPipeline,
@@ -51,6 +52,7 @@ import {
   createRecallRequest,
   defaultConfig,
   passagesFromEvidence,
+  refKey,
   recommendedConfig,
   validateLayerContracts,
 } from "best-memory";
@@ -107,6 +109,49 @@ test("builtinRegistry and coreRegistry expose full plugin catalog and presets", 
   assert.deepEqual(qwenApp.describe().extends, ["advanced@1.0.0"]);
   assert.ok(recommendedConfig().bindings.some((b) => b.pluginId === "rrf.fusion"));
   assert.ok(advancedConfig({ offline: true }).bindings.some((b) => b.pluginId === "adaptive.routing"));
+});
+
+test("source projection can discount late lineage using its global rank", async (t) => {
+  const space = new SpaceRef("tenant", "space");
+  const access = new AccessContext("tenant", "agent", [space], [space]);
+  const direct = Array.from({ length: 6 }, (_, i) => {
+    const ref = new SourceRef(space, "inline", String(i), "1");
+    return { ref, text: String(i), title: "", subject: "user", score: 1, sources: [ref] };
+  });
+  const derived = {
+    ref: new MemoryRef(space, "summary", 1), text: "summary", title: "",
+    subject: "user", score: 0, sources: [direct[1].ref], layer: "knowledge",
+  };
+  const bindings = [{ name: "budget", pluginId: "budget.compose" }];
+  for (const [name, options] of [
+    ["local", { k: 1, retain_derived: true }],
+    ["global", { k: 1, retain_derived: true, global_lineage_rank: true }],
+  ]) {
+    bindings.push({
+      name, pluginId: "source_projection.compose", options,
+      dependencies: { delegate: "budget" },
+    });
+  }
+  const runtime = await new PluginRuntime(builtinRegistry(), bindings).start();
+  t.after(() => runtime.close());
+  const request = createRecallRequest({
+    access, query: "query", budget: 100, limit: 1, at: new Date().toISOString(),
+    historical: false, sourceQueries: [],
+  });
+  const local = runtime.get("local", "composer");
+  const global = runtime.get("global", "composer");
+  const late = [...direct, derived];
+  assert.deepEqual(await local.compose(request, late), [direct[1]]);
+  assert.deepEqual(await global.compose(request, late), [direct[0]]);
+  const early = [direct[0], derived, ...direct.slice(1)];
+  assert.deepEqual(await global.compose(request, early), [direct[1]]);
+  const uncovered = createRecallRequest({
+    ...request, uncoveredCitations: new Set([`${refKey(derived.ref)}|${refKey(direct[1].ref)}`]),
+  });
+  assert.deepEqual(await global.compose(uncovered, early), [direct[0]]);
+  const expanded = createRecallRequest({ ...request, limit: early.length });
+  const selected = await global.compose(expanded, early);
+  assert.equal(selected[1], derived);
 });
 
 test("BM25 LexicalRetriever and VectorIndex + RecallPipeline work end-to-end", async (t) => {
