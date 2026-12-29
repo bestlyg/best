@@ -867,6 +867,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 使用已验证的 `8f8416f` 评估入口和原 `71c0d5e` TypeScript 装配，在独立存储中按 **40、145、155** 顺序补跑。两臂本机记忆 HTTP 时限为 **1,800 秒**，Agent 为 **900 秒**，沿用原题单、原生提示、工具、共享生成限流及 Hy-Memory 对照。三个分片已按原始终态、运行器和冻结装配回执完成预检，首组已启动。补跑目录 `ts-travel-native-write-timeouts-40-145-155.DZglTQrH` 的 `plan.json` SHA-256 为 `44f403c44754ec2088f49357984d7a44ed22193bb5445bab21bbfd8b08ddf290`，`expected-protocols.json` 为 `eaca97a27c878ff292088f35512e1e93879f6b15fe72d37b0b27c07c1f949071`。
 
+原队列第 **11** 个分片为组 **217**，已以退出码 `1` 结束，**0** 个共同有效配对。故障出现在原生 Hy-Memory 写入初始历史时，本机请求达到 **300 秒**时限。原日志 `ts-travel-bounded-vector-full-dev.6a5mEw7u/shard-10/travel.log` 的 SHA-256 为 `6145e87095b3c501e0748ef2de3aaf65b6bc40220e683024b7f5f92779b28289`。单组回执已绑定原冻结 SDK、双方 **1,800 秒**本机时限、**900 秒** Agent 时限和前置三组补跑，队列等待其释放评估环境。隔离补跑 `ts-travel-native-write-timeout-217.90MrckFA/plan.json` 的 SHA-256 为 `965622261c706f035a68df39e2af1c1069adea7c1052812c01d08bae275b8450`，预期协议 `expected-protocols.json` 为 `247a1aa70f48829d9874983afc014597994d44c6462a044dbc2150e49140686c`。
+
 ### MemoryArena Search 共享生成限流
 
 Search 原生入口将 Agent、官方裁判和 TypeScript SDK 的模型调用接入同一个共享限流。参考原队列冻结的公开开发池、`2026-W52` 轮换和 `qwen38-27b@2.0.1` 预设，在保留 `950d17e` SDK、VFS、工厂树的干净运行器 `0dd3f12` 上开始与原生 BM25 配对。计划 **110 组**。首个网关快照有 **11/11** 个请求正常返回，当时的共享上限为 **2** 个在途请求。题单、答题模板、原生裁判与取证预算沿用原计划。
@@ -1262,6 +1264,8 @@ PersonaMem-v2 按同一冻结题序扩至 **65/118** 位用户，前 **62** 份�
 
 原批次独立复判扩展至 **74/118** 位用户，前 **73** 份原始任务摘要一致。新增一对由候选独胜，原批次 **71** 对共同有效，TypeScript **44/71**，同批原生 MemOS OSS **42/71**。计入已复判的第 **68** 题补跑后，**72/74** 对共同有效，双方为 **44/72（61.11%）对 42/72（58.33%）**，差 **+2.78** 个百分点（8 胜、58 平、6 负）。复核 `ts-persona-verified-prefix-074.jpdmb922/verified.json` 的 SHA-256 为 `7f7a360a5398f28456f04df16bd3aeee6350f6d2f58a0e1b7c93ca838c157304`，合并复核 `ts-persona-prefix074-recovered-068.364225vg/verified.json` 为 `b700262abbebe23ab1a02acd10a74a0ed4b1e8b5318e849bcc0eb50bebf28cdc`。
 
+原批次独立复判扩展至 **75/118** 位用户。前 **74** 份原始任务摘要一致，新增一对候选独胜。原批次 **72** 对共同有效，TypeScript **45/72**，同批原生 MemOS OSS **42/72**。计入第 **68** 题已复判补跑后，**73/75** 对有效，双方为 **45/73（61.64%）对 42/73（57.53%）**，差 **+4.11** 个百分点（9 胜、58 平、6 负）。复核 `ts-persona-verified-prefix-075.ud9y47sb/verified.json` 的 SHA-256 为 `ac43968734194e7504c1159d221838fa2359997c57afec8a335d68a9f4de6934`，合并复核 `ts-persona-prefix075-recovered-068.89avl2zu/verified.json` 为 `223319c0109c02aa9109d11cffb759110c9df574338ed5ceedb567eb6a904543`。
+
 #### 为已完成的历史提前执行原生配对
 
 LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 MemOS OSS 检索。新调度在第 **16–19** 位用户的完整 TypeScript 历史落盘后，逐题核验 **4/4** 份候选正文和对照出站检索，已开始原生双臂评分。第 **20–22** 位用户另作下一段。第 **23–25** 位用户的原生 MemOS OSS 形成失败仍计入原计划分母。新队列 `ts-longmemeval-ready-slices-16-25.I9KytCAP` 的 `plan.json` SHA-256 为 `2ba5269924f302ed5922efc3612f81a0b5e23f134af4edf480219c216b35d3ce`。
@@ -1281,6 +1285,8 @@ LongMemEval-S 的第 **16–25** 题仍使用原冻结题序与同环境原生 M
 恢复批次的冻结检索回执已核对三题身份、历史摘要、来源条数、工作进程契约和共享生成准入。第 **23、24** 题已取得原生检索及存储回执。第 **25** 题的 **477** 条来源通过形成前存储探针，写入期间取得 **29** 份生成和 **85** 份辅助模型回执，随后在写入请求中收到 `ReadTimeout`，形成后探针尚未执行。原生恢复快照 `ts-longmemeval-native-recovery-scoring.bguaXkPQ/retrieval-snapshot.json` 的 SHA-256 为 `c833ed00dc62c09396f6a5ced722dac567405fe9b977b1fd926151b6bf1f7994`。第 **23、24** 题仍等待候选归档，尚无新增配对分数。
 
 新批次 `ts-longmemeval-native-position25-retry.eTT6yMtH` 只补跑第 **25** 题。使用新的隔离存储，沿用原生工作进程契约、模型、题单、客户端时限和共享生成准入。原生检索由 `4756c8a` 采集，完整候选历史齐备后由 `c0c90a5` 核对并判分。控制器已核对工作进程契约并进入原生形成。该批 `plan.json` SHA-256 为 `cc1a5ad2066e6b8ceee9d75f53297c9cf6e8fdf1132053dc3efe4637758ea6a0`，`worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
+
+LongMemEval-S 第 **25** 题已在相同原生 MemOS OSS 工作进程契约下完成单题隔离检索，**1/1** 条通过核验，候选归档齐备后执行配对。原生检索 `ts-longmemeval-native-position25-retry.eTT6yMtH/prefetch/retrieval.json` 的 SHA-256 为 `a725526ac75ea7008eca24a3e0644239c62d04bcd62fcd418a87f62bdfcea0e4`，同目录 `worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
 
 归档中已确认第 **23、24** 题完整落盘，第 **25** 题尚未落盘。新批次 `ts-longmemeval-positions23-24-ready.LaBrJNPS` 只派生前两题的连续切片，原生检索正文、调用收件和工作进程契约逐项保留。使用 `c0c90a5` 重建候选入模正文并核对原题的出站查询摘要，**2/2** 对通过预检。新的双臂作答开始前，旧三题评分等待器已在尚无作答进程和评分文件时完成交接。原取证回执及第 **25** 题补跑仍按各自批次留存。新批 `plan.json` 的 SHA-256 为 `17c109cd3d2bced52f7340d6c2ee68d6bc1eb710307aed4217898e208d3229e4`，`pairing-preflight.log` 为 `b38be92a025fb4e0b9d5cb353db95ca04f4c0de8ca05fc6247ca4fe014ea9c2d`，原评分等待器的 `handoff.json` 为 `77fac7c23ddd0ad39c0e0449254a19d8a65b0bebd962e110fbfd6eac523831f1`。
 
