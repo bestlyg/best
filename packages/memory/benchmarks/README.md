@@ -374,7 +374,7 @@ PYTHONPATH="src:../vfs/python/src:benchmarks:$B/omni-deps" \
 如果 MemOS 前置检索仍在运行，可以切出题序已固定且两边均已完成归档的整份开发历史。传入候选归档、前置检索的 `retrieval.json` 和未创建的快照目录。
 
 ```bash
-PYTHONPATH="src:../vfs/python/src:benchmarks:$B/omni-deps" \
+PYTHONPATH="python/src:../vfs/python/src:benchmarks:$B/omni-deps" \
   "$B/omni-venv/bin/python" benchmarks/snapshot_dialogue_retrieval.py \
   --candidate "$CANDIDATE_RECEIPT" --retrieval "$MEMOS_PREFETCH" \
   --history-offset "$HISTORY_OFFSET" --count "$QUESTION_COUNT" --output "$RETRIEVAL_SNAPSHOT"
