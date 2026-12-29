@@ -335,7 +335,11 @@ Recall@5 相差 **−2.67** 个百分点（**12 胜、169 平、19 负**）。�
 
 `2027-W01/check-20` 的 ReDial 短名单消融已独立复判 **20/20** 对。移除短名单的 TypeScript 为 **14.17% Recall@5**，同批原生 BM25 **24.17%**，差 **−10.00** 个百分点（**1 胜、16 平、3 负**）。双方实际入模字符中位数为 **46,956** 和 **46,831.5**。同题归档的较早默认装配为 **15.00%**，其 BM25 正文、来源顺序及逐题得分与本批一致。两个批次只有 **7/20** 道题的双臂先行顺序相同，默认分数作为同题跨批次参照。
 
-原评分批次保留生成回执。随该批启动的旧复判器不支持 `--development-screen`，独立换用 `61db424` 重算 **40** 项原生判分，作答调用为 **0**。原始 `redial/redial.json` SHA-256 为 `735a7c2f429807e94c21b07550a9d199c853a25b2e0e2be52b6381570c40aea5`。独立复判 `ts-wide-recall-native-audit.NJWY0vzO/redial/verified.json` 为 `4a4c0920a5ac6ccaa9bbf80c77a48e63d5ddd1ed1ebeefa686ed152370148104`。同目录 `control-reuse.json` 核对 **20/20** 份 BM25 原始请求和判分，修改存档请求的生成上限会拒绝复用。该证据 SHA-256 为 `eea35eb06e0ee658da34eb3c45d80e70788c5c7806fa2a8d9812a928df137eb0`。EventQA 沿用冻结队列，原生配对结束后由同一独立复判入口结算。
+原评分批次保留生成回执。随该批启动的旧复判器不支持 `--development-screen`，独立换用 `61db424` 重算 **40** 项原生判分，作答调用为 **0**。原始 `redial/redial.json` SHA-256 为 `735a7c2f429807e94c21b07550a9d199c853a25b2e0e2be52b6381570c40aea5`。独立复判 `ts-wide-recall-native-audit.NJWY0vzO/redial/verified.json` 为 `4a4c0920a5ac6ccaa9bbf80c77a48e63d5ddd1ed1ebeefa686ed152370148104`。同目录 `control-reuse.json` 核对 **20/20** 份 BM25 原始请求和判分，修改存档请求的生成上限会拒绝复用。该证据 SHA-256 为 `eea35eb06e0ee658da34eb3c45d80e70788c5c7806fa2a8d9812a928df137eb0`。
+
+同批 EventQA 已独立复判 **20/20** 对。移除短名单的 TypeScript 为 **13/20（65.00%）**，同批原生 BM25 为 **17/20（85.00%）**，SubEM 差 **−20.00** 个百分点（**0 胜、16 平、4 负**）。两侧 **20/20** 份入模正文均不同，字符中位数为 **36,107** 和 **36,504**。这组题的对照臂为原生 BM25，尚无同批启用短名单的候选得分。
+
+EventQA 随原批次启动的复判器也因不支持 `--development-screen` 退出。独立复判器从已保存回执复算全部 **40** 项原生 SubEM，新增模型调用 **0**。原始 `ts-wide-recall-check20.8CUrsB3N/eventqa-full/eventqa-full.json` 的 SHA-256 为 `85478f7331dc2f7fef143df25bfdf9b212e6f5e1eac7e26692e5f51cc9122b59`。独立复判 `ts-wide-recall-native-audit.NJWY0vzO/eventqa-full/verified.json` 为 `157441e995cc982f0e2413854c27c6e31b979c3cdd829945d7e0f97fee619181`。同目录 `control-reuse.json` 核对 **20/20** 份原生 BM25 请求和判分，SHA-256 为 `613c764cccec5ef5030569ed82e9bbaf2e7998c4be37783fff20484712c07170`。
 
 ### TypeScript 章节选材前 147 题复核与原文覆盖
 
