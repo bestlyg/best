@@ -1641,7 +1641,7 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 24 的 Shell 独立资产根为 `$B/receipts/os-24-native-runtime-J0GuUaTp/root`。回执结算后，可在运行所用的冻结代码上使用 `replay_os_interaction.py`，指定本轮的 `--agentbench`、`--panel`、`--receipt`、`--auxiliary-manifest` 与新 `--output`。复核只重放已归档的动作，并分别记录实际重新判分和逐字相同的轨迹。[五题实测和版本差异](sota-reference.md#24-共享模型的原生-shell-os-interaction-配对)
 
-批次继续写入时，先复制原子的 OSBench 回执，再用 `--completed-prefix` 独立复核已经落盘的前缀。复核沿用完整冻结题序，阶段结果保留原计划分母，并报告共同有效题上的原生胜平负。
+批次继续写入时，先复制原子的 OSBench 回执，再用 `--completed-prefix` 独立复核已经落盘的前缀。复核沿用完整冻结题序，阶段结果保留原计划分母，并报告共同有效题上的原生胜平负。 用 `--reuse-prefix <先前回执> <独立复核>` 可以复用同一冻结运行中逐条一致的前缀。输出记录复用范围和新增重放的轨迹与动作数。
 
 在其他机器复建时可从以下仓库下载镜像。DBBench 的仓库清单摘要和容器 image ID 是不同字段，运行前以代码固定的 image ID 复核。
 

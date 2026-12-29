@@ -942,6 +942,10 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 回执目录 `ts-osbench-windowed-skills-transfer.3SVMEZAd` 的 `plan.json` SHA-256 为 `76404397d9e8cb554b86aa0c24c610f6877d0a85730e81cc5b98c4dfc8d7dcba`，`assembly.json` 为 `389a0c66bf85f70b5b6bc72f5313012bdce0ba0f40ee1f7d755c06b2acbfd0da`。SDK 默认成绩继续归属各自批次。
 
+周期技能批次首 **20/150** 题完成独立复判。**20/20** 对共同有效，TypeScript 与同批原生 SkillNudge + streamICL 均为 **18/20（90.00%）**，逐题 **0 胜、20 平、0 负**。以原 Docker 镜像重放 **40** 条轨迹和 **172** 次动作，终局及环境判分一致。默认装配批次的同序前 20 题两臂各 **19/20**，两个批次的原生对照独立作答。周期技能复核 `ts-osbench-windowed-skills-transfer.3SVMEZAd/prefix/verified.json` 的 SHA-256 为 `bb8dc65675057b7e28b0cb3dddda042cbf12e041704dba0ef17cc3e931b70433`。
+
+OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀。它核对先前回执和复判器摘要、逐题的轨迹原件与判分、双臂动作总数，随后在原隔离环境重放新增轨迹。新审计 `ts-osbench-incremental-audit.DXYC5BL8` 已固定默认装配 **92/150** 与周期技能 **29/150** 的已落盘前缀，分别核对此前 **69** 和 **20** 题，随后只重放新增 **23** 和 **9** 个配对。计划 `plan.json` SHA-256 为 `38e238e1da62ba55b80cda73e701c5746e3d0e594fbec2ec847bbd978cd592f4`。评估契约 **166** 项测试与 **27** 项子测试通过。
+
 ### TypeScript FactCon 262K 多跳首 20 对原生诊断（2026-12-28）
 
 24 在 `7ef2424` 的 TypeScript 内置 `qwen38-27b@2.0.1` 运行首批连续落盘的 **20/100** 题，冻结顺序内 **20/20** 对有效。独立复算了 **40** 个官方 SubEM 判分。候选 **0/20**，同批原生 agentmemory **1/20**，差 **−5.00 个百分点**，逐题 **0 胜、19 平、1 负**。完整批次结算见下节。
