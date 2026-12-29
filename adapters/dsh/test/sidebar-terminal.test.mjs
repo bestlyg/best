@@ -298,7 +298,7 @@ test(
     await handle.write("echo AFTER_SIGINT" + CR);
     await afterIntPromise;
 
-    // 5. Concurrent Agent bash tool call (nativeBash) works while sidebar terminal is open!
+    // 5. Check Bash routing and concurrent guest access while the PTY stays open.
     const w = await host.live("sb-sess");
     assert.ok(w?.guest);
     const guestCwd = await w.guest.ready;
@@ -312,6 +312,10 @@ test(
       },
       sandboxPolicy: { resolve: () => policyFor("sb-sess") },
     };
+    const command =
+      "cat workspace/term.txt && cat ./assets/hello.txt && echo from-agent > workspace/agent.txt";
+    const signal = AbortSignal.timeout(10000);
+    const delegated = Symbol("DSH runner");
     const bashResult = await nativeBash(
       ctx,
       host,
@@ -320,22 +324,30 @@ test(
         agent: sbAgent,
         host: { id: "best-1", cwd: guestCwd },
         definition: { host: "bound" },
-        signal: AbortSignal.timeout(10000),
-        arguments: {
-          command:
-            "cat workspace/term.txt && cat ./assets/hello.txt && echo from-agent > workspace/agent.txt",
-        },
+        signal,
+        arguments: { command },
       },
-      async () => {
-        throw Error("should run in guest");
-      },
+      async () => delegated,
     );
-    assert.equal(bashResult.isError, false);
-    assert.equal(bashResult.value.exitCode, 0);
-    assert.equal(
-      bashResult.value.stdout.text.trim(),
-      ["from-term", "from-assets"].join(LF),
-    );
+    const expected = ["from-term", "from-assets"].join(LF);
+    if (w.box.backend.name === "linux") {
+      // Linux keeps DSH's runner policy. This fixture has no DSH runner,
+      // so verify delegation and exercise the shared guest view separately.
+      assert.equal(bashResult, delegated);
+      const result = await w.guest.view.bash(
+        ctx.get("shell").resolve({ command }),
+        "/",
+        signal,
+      );
+      assert.equal(result.exitCode, 0, result.stderr);
+      assert.equal(result.stdout.trim(), expected);
+    } else {
+      assert.notEqual(bashResult, delegated);
+      assert.equal(bashResult.isError, false);
+      assert.equal(bashResult.value.exitCode, 0);
+      assert.equal(bashResult.value.stdout.text.trim(), expected);
+    }
+    assert.deepEqual(localCalls, []);
 
     // 6. Workspace browsing works while terminal is open; turn checkpoint preserves live terminal!
     const rootListing = await workspaceAction(host, {
