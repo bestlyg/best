@@ -5273,6 +5273,16 @@ class EvaluationTierTests(unittest.TestCase):
             search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
                                            tool_omission_policy=policy)
 
+    def test_search_top_k_preserves_ties_and_original_ordinals(self):
+        import numpy as np
+
+        from browsecomp_search_index import ranked_ordinals
+
+        scores = np.array([0.5, 1.0, 0.5, 0.25, 1.0, np.inf, np.nan, -np.inf, 0.5], dtype=np.float32)
+        for k in range(1, len(scores) + 2):
+            with self.subTest(k=k):
+                np.testing.assert_array_equal(ranked_ordinals(scores, k), np.argsort(-scores, kind="stable")[:k])
+
     def test_search_context_token_counts_use_bounded_exact_serializations(self):
         from types import SimpleNamespace
 

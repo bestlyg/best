@@ -97,6 +97,23 @@ def load_shard(directory: Path, expected: dict):
     return vectors, (directory / INDEX_FILES[1]).resolve().as_uri() + "?mode=ro"
 
 
+def ranked_ordinals(scores: np.ndarray, k: int) -> np.ndarray:
+    """Select the exact top k, using original row order to break ties."""
+    ranks = -scores
+    if k >= len(ranks):
+        return np.argsort(ranks, kind="stable")
+
+    boundary = np.partition(ranks, k - 1)[k - 1]
+    if np.isnan(boundary):
+        return np.argsort(ranks, kind="stable")[:k]
+
+    earlier = np.flatnonzero(ranks < boundary)
+    needed = k - len(earlier)
+    ties = np.flatnonzero(ranks == boundary)[:needed]
+    selected = earlier[np.argsort(ranks[earlier], kind="stable")]
+    return np.concatenate((selected, ties))
+
+
 class BrowseCompSearchIndex:
     """在固定文档集合上以同一 E5 编码器执行精确余弦检索。"""
 
@@ -125,7 +142,7 @@ class BrowseCompSearchIndex:
         matches = []
         for shard, (vectors, _) in enumerate(self.shards):
             scores = vectors @ query_embedding
-            matches.extend((-float(scores[i]), shard, int(i)) for i in np.argsort(-scores, kind="stable")[:k])
+            matches.extend((-float(scores[i]), shard, int(i)) for i in ranked_ordinals(scores, k))
         results = []
         for score, shard, ordinal in sorted(matches)[:k]:
             with closing(sqlite3.connect(self.shards[shard][1], uri=True)) as db:
