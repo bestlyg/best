@@ -477,6 +477,14 @@ FactCon 32K 单跳复判扩展至前 **25/100** 题，原 **10** 份快照和原
 
 覆盖回执 `ts-factcon-mh75-source-delivery-proof.fuuxKU3E/verified.json` 的 SHA-256 为 `fae23fb244790500b3ea37942600bbf8f7417b7c889f3ebe90a4f4215841cab3`。
 
+在原冻结 TypeScript 装配的隔离副本记录授权来源和可见区间，**75/75** 份正文及交付引用逐字复现原归档。对历史路径的 **70** 题，候选解析后、片段预筛后及重排后的字面完整覆盖均为 **69/70**（**168/169** 次来源引用）。组装阶段的长文短名单执行后为 **38/70**（**110/169** 次），其中 **45/70** 题的保留来源全文包含完整参照路径。最终入模为 **30/70**（**83/169** 次）。逐题对照，短名单阶段丢失 **31** 道完整覆盖，之后的组装与交付阶段再丢失 **8** 道。用时与答题质量另按各自原生回执登记。此轮 **75** 次嵌入、**150** 次重排，新增作答和判分调用 **0**。
+
+阶段回执 `ts-factcon-mh75-recall-stage-replay-v2.dINJrWeU/verified.json` SHA-256 为 `6242b307acbc51db4f18b420c39acf96120eedfd6bbf516a1e0c517f8cfdd3d3`，同目录 `plan.json` 为 `f55e53ed84ff97da2ddb33a8fb55e1809faadcc876d45f0ac224caac8e26242f`。
+
+在同一题序、历史、重排服务和 **48,000** 字符预算下，单独移除组装阶段的长文短名单 `long_focused_shortlist`。此前各阶段的逐题参照覆盖保持一致。组装前完整字面覆盖从 **38/70** 升至 **69/70**，最终入模完整覆盖从 **30/70** 降至 **3/70**，字面来源引用从 **83/169** 降至 **22/169**。**66/75** 份入模正文变化，正文字符中位数从 **897** 升至 **41,426**。**48/70** 题最终少交付至少一处原文，**0/70** 题增加。消融使用 **75** 次嵌入和 **75** 次重排，新增作答与判分为 **0**。回执 `ts-factcon-mh75-shortlist-ablation.QTxCQL1m/verified.json` SHA-256 为 `79433efa79230b7aa8f0db6011d5daec7499d931dfa9f14f6fc2a52bc61b5b95`，同目录 `plan.json` 为 `8226a7a3650b2d2eaa55e2286c24c94f7d82d22239ff4eef486662972c01ef3f`。
+
+同一批另做宽度消融，仅将 `focused_passage_shortlist.options.max_passages` 从 **12** 改为 **24**。短名单之前的逐题参照覆盖保持一致。组装前完整原文覆盖从 **38/70** 升至 **43/70**，最终从 **30/70** 升至 **35/70**，字面来源引用从 **83/169** 升至 **91/169**。**8/70** 题最终增加至少一处原文，**0/70** 题减少。**66/75** 份入模正文变化，正文字符中位数从 **897** 增至 **1,760**。消融使用 **75** 次嵌入和 **150** 次重排，新增作答与判分为 **0**。回执 `ts-factcon-mh75-shortlist24-replay.DngK4KLO/verified.json` SHA-256 为 `9032ac5ed1619882d28f6572844b842cceff55f2ec548ee86b17717d9439fe61`，同目录 `plan.json` 为 `1718d6e96ed1b34f2997d792f979331e3a03028023ce357f9b3282d6ea4b3102`。
+
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 
 DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `1437923` 使用同一 `2.0.2` 冻结装配，两臂从空状态运行，主对照为原生 SkillNudge + streamICL。预检核对了官方题单、运行器、工具适配、MySQL **8.0.44** 的原镜像、原生提示、共享辅助模型与生成限流，新增模型调用 **0**。已进入评分，随后逐题重放双臂动作和官方判分。目录 `ts-dbbench-qwen202-native151.OkgINFUQ` 的 `plan.json` SHA-256 为 `329b993a03a0a9bac2d463b763bc61a774ed9ed56ccceb3f5a8718e137c8ec7e`，`run.py` 为 `5acc448e01e0da3abf459e803e9e02767fa063481edab87ed4f528ac7017c450`。
@@ -1690,6 +1698,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 `ts-osbench-observation-prefix-W05-audit-after19.Jv0X3kvH/verified.json` SHA-256 为 `833da91cc0fc3b0a5007d057b45af35d50b7846937e760f9208c39719e970464`，原始快照为 `62e56de87ebdc91c75ede027ea310c53bff7201c5ac3e5e7a139236e4d485086`。旧控制器 `ts-osbench-observation-prefix-W05.V9wLh3zE/supervisor.log` SHA-256 为 `d24c85aa5cda30cc70ba0318f6f6fffc5ad927e6fec678b89156fcd965b3608a`。
 
 同一 `12e02ae` 装配的 **150** 题完整开发配对已通过 24 上的预检。完整题序的前 **20** 题与短试验一致，从空记忆按顺序执行。沿用同批原生 SkillNudge + streamICL、原生提示和判分、共享模型与限流。调度进程仍在运行，依次等待短试验和原文条数上限的全量批终止。计划 `ts-osbench-observation-prefix-full.QxSBxq8r/plan.json` SHA-256 为 `f36099de74b3e859d60a39fc55fc7074e5f1e75eb21c765e639a9005bda3c58e`，题序摘要为 `5109e0becb4edfbc7c0dc27ac2e5b7e5102386d38f3facf5f1397a56455c29c3`。
+
+全量队列前 **10/150** 题已独立复判，**10/10** 对共同有效。TypeScript `12e02ae` 和同批原生 SkillNudge + streamICL 的成功率各为 **9/10（90.00%）**，逐题持平。重放了 **20** 条原生轨迹和 **79** 次动作。每条轨迹均有观察正文摘要变化，官方判分与在线结果一致。和短试验的同序十题跨批核对，候选逐题一致，原生竞品从 **8/10** 到 **9/10**。本次复判新增模型调用 **0**。
+
+配对复判 `ts-osbench-observation-full-prefix10.7jMu61dq/verified.json` 的 SHA-256 为 `dcfe3991fd57dfb5ed7e2aebaf072ec22362e60e3b3502c504422b679c52d9d2`，同目录 `native-verified.json` 为 `6f59d136cdbee0f8bac0f2bcc55f92aefffc043aa6ab90db9d392faa8ddf2b19`，原始快照为 `f31fa122a452be3c5d9dee607a8626d4f68ba31dfe843be79d09d861487fcc3e`。
 
 #### 在剩余轨迹预算内扩展工具观察
 
