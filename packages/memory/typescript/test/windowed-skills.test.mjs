@@ -330,10 +330,11 @@ test("windowed skills can retain terminal steps and multiline observations withi
     { retainTraceTail: true, useObservationPrefix: false },
     { retainTraceTail: true, useObservationPrefix: true },
     { retainTraceTail: true, useObservationPrefix: true, useSpareObservationBudget: true },
+    { distributeTraceSteps: true, useObservationPrefix: true },
   ];
   let compactTail;
   for (const variant of variants) {
-    const { retainTraceTail, useObservationPrefix, useSpareObservationBudget } = variant;
+    const { retainTraceTail, distributeTraceSteps, useObservationPrefix, useSpareObservationBudget } = variant;
     const store = new SQLiteSemanticStore(":memory:");
     let prompt;
     const model = {
@@ -373,7 +374,7 @@ test("windowed skills can retain terminal steps and multiline observations withi
             tool_call_id: id,
             content: step === steps
               ? `Terminal observation ${trace}\nResult: ready${trace === 1 ? " and status checked" : ""}`
-              : `Intermediate result ${step}`,
+              : distributeTraceSteps && step === 6 ? "Withdrawn intermediate observation" : `Intermediate result ${step}`,
           }));
         }
         await engine.observe(access, space, messages);
@@ -381,8 +382,21 @@ test("windowed skills can retain terminal steps and multiline observations withi
           feedback: { executionId: `execution-${trace}`, succeeded: trace === 1, observations: [] },
           executionReceipts: observations,
         });
+        if (distributeTraceSteps && trace === 2) {
+          const observation = observations[5];
+          await engine.observe(access, space, [{
+            ref: new SourceRef(space, observation.connectionId, observation.sourceId, "2"),
+            speaker: "tool",
+            withdrawn: true,
+          }]);
+        }
       }
 
+      if (distributeTraceSteps) {
+        const writeOnly = new AccessContext("t", "u", [], [space]);
+        await assert.rejects(engine.runProcessor(writeOnly, space, "skills"), /requires readable source scope/);
+        assert.equal(prompt, undefined);
+      }
       await engine.runProcessor(access, space, "skills");
       assert.match(prompt, /  1\. inspect\({"step":1}\) -> Terminal observation 1/);
       if (useObservationPrefix) {
@@ -395,12 +409,16 @@ test("windowed skills can retain terminal steps and multiline observations withi
       assert.ok(longTrace);
       assert.ok(longTrace.length <= maxTraceChars);
       assert.match(longTrace, /  1\. inspect/);
-      if (retainTraceTail) {
+      if (retainTraceTail || distributeTraceSteps) {
         const numbers = Array.from(longTrace.matchAll(/^  (\d+)\./gm), (match) => Number(match[1]));
         assert.deepEqual(numbers, [...new Set(numbers)].sort((a, b) => a - b));
         assert.ok(longTrace.includes(`(${12 - numbers.length} steps omitted)`));
         const terminal = "  12. inspect({\"step\":12}) -> Terminal observation 2";
-        if (useSpareObservationBudget) {
+        if (distributeTraceSteps) {
+          assert.match(longTrace, /^  6\. inspect\(\{"step":6\}\)$/m);
+          assert.doesNotMatch(prompt, /Withdrawn intermediate observation/);
+          assert.ok(longTrace.includes(`${terminal} Result: ready`));
+        } else if (useSpareObservationBudget) {
           const compact = compactTail.split("\n");
           const actual = longTrace.split("\n");
           assert.equal(actual.length, compact.length);

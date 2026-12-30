@@ -125,6 +125,10 @@ function summarizeObservation(text: string, limit: number): string {
   return clipText(first, limit);
 }
 
+function omittedTraceSteps(count: number): string {
+  return `  ... (${count} steps omitted)`;
+}
+
 function formatObservedAction(item: unknown): string {
   if (item && typeof item === "object" && !Array.isArray(item)) {
     const rec = item as Record<string, unknown>;
@@ -551,6 +555,8 @@ export interface WindowedActionSkillOptions {
   maxSkillChars?: number;
   requireOutcome?: boolean;
   retainTraceTail?: boolean;
+  /** Retain both ends and fill the largest gaps when the full trace does not fit. */
+  distributeTraceSteps?: boolean;
   useObservationPrefix?: boolean;
   useSpareObservationBudget?: boolean;
 }
@@ -563,6 +569,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
   readonly maxSkillChars: number;
   readonly requireOutcome: boolean;
   readonly retainTraceTail: boolean;
+  readonly distributeTraceSteps: boolean;
   readonly useObservationPrefix: boolean;
   readonly useSpareObservationBudget: boolean;
 
@@ -577,6 +584,7 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     this.maxSkillChars = Math.max(100, Math.trunc(options.maxSkillChars ?? 900));
     this.requireOutcome = options.requireOutcome ?? true;
     this.retainTraceTail = options.retainTraceTail ?? false;
+    this.distributeTraceSteps = options.distributeTraceSteps ?? false;
     this.useObservationPrefix = options.useObservationPrefix ?? false;
     this.useSpareObservationBudget = options.useSpareObservationBudget ?? false;
   }
@@ -711,12 +719,11 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
       const step = stepLine(idx, actStr);
       const currentLen = lines.reduce((sum, x) => sum + x.length + 1, 0);
       if (currentLen + step.length + 40 > this.maxTraceChars) {
-        if (this.retainTraceTail) {
-          const summary = this.summarizeTraceEnds(
-            header,
-            actions.length,
-            (index) => stepLine(index, formatObservedAction(actions[index])),
-          );
+        if (this.retainTraceTail || this.distributeTraceSteps) {
+          const renderStep = (index: number) => stepLine(index, formatObservedAction(actions[index]));
+          const ends = this.summarizeTraceEnds(header, actions.length, renderStep);
+          const summary = this.distributeTraceSteps && ends.count < actions.length
+            ? this.summarizeDistributedTrace(header, actions.length, renderStep, ends) : ends.text;
           return this.extendTraceObservations(summary, expansions);
         }
         lines.push(
@@ -770,10 +777,9 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     header: string,
     steps: number,
     renderStep: (index: number) => string,
-  ): string {
+  ): { text: string; count: number } {
     const heading = clipText(header, Math.floor(this.maxTraceChars / 2));
-    const omitted = (count: number) => `  ... (${count} steps omitted)`;
-    let remaining = this.maxTraceChars - heading.length - omitted(steps).length - 2;
+    let remaining = this.maxTraceChars - heading.length - omittedTraceSteps(steps).length - 2;
     const last = renderStep(steps - 1);
     const finalStep = last.length <= remaining
       ? last
@@ -801,7 +807,43 @@ export class WindowedActionSkillProcessor implements SpaceProcessor {
     }
 
     const skipped = steps - head.length - tail.length;
-    return [heading, ...head, ...(skipped ? [omitted(skipped)] : []), ...tail.reverse()].join(NL);
+    const text = [heading, ...head, ...(skipped ? [omittedTraceSteps(skipped)] : []), ...tail.reverse()].join(NL);
+    return { text, count: steps - skipped };
+  }
+
+  private summarizeDistributedTrace(
+    header: string,
+    steps: number,
+    renderStep: (index: number) => string,
+    ends: { text: string; count: number },
+  ): string {
+    if (steps < 3) return ends.text;
+    const heading = clipText(header, Math.floor(this.maxTraceChars / 2));
+    const first = renderStep(0);
+    const last = renderStep(steps - 1);
+    const shown = new Map([[0, first], [steps - 1, last]]);
+    let used = heading.length + first.length + last.length + 2;
+    const noticeCost = (count: number) => count === 0 ? 0 : omittedTraceSteps(count).length + 1;
+    if (used + noticeCost(steps - shown.size) > this.maxTraceChars) return ends.text;
+
+    const gaps: Array<[number, number]> = [[0, steps - 1]];
+    while (gaps.length) {
+      gaps.sort(([leftA, rightA], [leftB, rightB]) => (rightB - leftB) - (rightA - leftA) || leftA - leftB);
+      const [left, right] = gaps.shift()!;
+      const middle = Math.floor((left + right) / 2);
+      const line = renderStep(middle);
+      if (used + line.length + 1 + noticeCost(steps - shown.size - 1) <= this.maxTraceChars) {
+        shown.set(middle, line);
+        used += line.length + 1;
+      }
+      if (middle - left > 1) gaps.push([left, middle]);
+      if (right - middle > 1) gaps.push([middle, right]);
+    }
+
+    if (shown.size < ends.count) return ends.text;
+    const ordered = [...shown].sort(([left], [right]) => left - right).map(([, line]) => line);
+    const skipped = steps - ordered.length;
+    return [heading, ...ordered, ...(skipped ? [omittedTraceSteps(skipped)] : [])].join(NL);
   }
 
   private async buildPrompt(

@@ -16,6 +16,8 @@
 
 Python 将形成拆为两类接口：`Reviewer`（消费来源变更，`ReviewProcessor` 负责收窄空间与批处理）和 `Curator`（消费父记忆与相关记录，产出下一层修订）。
 
+TypeScript 的 [周期窗口技能处理器](./plugins/action-skill_window-processor) 可设置 `distribute_trace_steps = true`（SDK 的 `distributeTraceSteps`），默认关闭。轨迹超过 `max_trace_chars` 时保留首尾，并按最大时间间隔的中点选择其余步骤。按原执行顺序交付动作和已授权的原始工具观察；可交付步数少于首尾选材时采用首尾选材。完整轨迹沿用原序。
+
 ## 2. 全文与向量增量索引 {#indexing}
 
 「按财务月」能用关键词搜到，却搜不到「结账周期」，通常要先确认向量索引是否启用且追上写入进度。
