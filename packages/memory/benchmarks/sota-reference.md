@@ -1279,7 +1279,7 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 按首三题的原始题号对齐两个独立配对批次。BestMemory 的 **3/3** 份候选正文和实际作答请求摘要相等。三份返回文本各有变化，官方判分逐题一致。BestMemory 两批均为 **2/3**，同题 AI-Memory-Book 为 **2/3**，同题 MemOS OSS 为 **1/3**。两轮分别完成候选作答和原生复判，首三题的对齐新增模型调用 **0**。`ts-longmemeval-first-three-two-controls.6tx_iyt1/verified.json` 的 SHA-256 为 `af04a96e20362e0db7c6a7a90df310ef0dfcf181aee2de9dd5e27b6596598877`。
 
-第 **9–12** 题已完成四份候选入模和原生检索的离线预检，三份来自第 **9、10、12** 题的 BestMemory 作答通过原生请求及裁判交换核验，可在后续配对复用。预检新增模型调用 **0**，`initial-readiness.log` SHA-256 为 `d416bd27135ba07b5d04a76e86613e0d8d12a3284fad4f9dffcf6b33fd63dae4`。首次调度在校验等待进程的属主时退出，未创建评分回执。修复后 `ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z` 已开始等待 MemOS OSS 第 **11** 题和 AI-Memory-Book 第 **4–8** 题的独立复判，再按原题序评分。
+第 **9–12** 题已完成四份候选入模和原生检索的离线预检，三份来自第 **9、10、12** 题的 BestMemory 作答通过原生请求及裁判交换核验，可在后续配对复用。预检新增模型调用 **0**，`initial-readiness.log` SHA-256 为 `d416bd27135ba07b5d04a76e86613e0d8d12a3284fad4f9dffcf6b33fd63dae4`。首次调度在校验等待进程的属主时退出，未创建评分回执。修复后 `ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z` 已取得 MemOS OSS 第 **11** 题的独立复判。四题候选均通过原生作答请求和裁判交换核验，新增模型调用 **0**。`all-readiness.log` SHA-256 为 `45848491c639543170143491d6dd12697c9aad0ed4868c2f1c951fcd492e367a`。控制器现等待 AI-Memory-Book 第 **4–8** 题的独立复判，再按原题序处理。
 
 ### AI-Memory-Book 的 LoCoMo 共享对话先导
 
