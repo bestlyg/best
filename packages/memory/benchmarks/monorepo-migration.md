@@ -1970,6 +1970,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 第 **37、38** 题已由原冻结队列完成归档，累计 **36/120** 份闭合历史。前 **34** 行与第 **36** 题的独立快照逐条一致。沿用原冻结候选和 **36–40** 题原生 MemOS OSS 检索，用同一评分器核对两题的实际入模及原生检索，**2/2** 对就绪，新增模型调用 **0**。候选快照 SHA-256 为 `e0d6ef325d49377ca70fc5992e211567f5c3d88df859ac1bf1b9309ad85840b2`。`ts-longmemeval-37-38-offline-preflight.DOWxHe5I/positions-37-38/verified.json` 的 SHA-256 为 `bfc69d58be85e064155e840ddea2c8093e6e5eab06f6581e358b1dc7e59afd47`。原生评分仍由既有控制器执行。
 
+第 **37、38** 题均已独立复判，**2/2** 对共同有效。第 **37** 题双方均答错，第 **38** 题双方均答对。各题各核验 **2** 份作答交换和 **4** 份模型响应。目录 `ts-longmemeval-36-45-ready.f7XQc81l` 下，`position-37/wave-037-037/independent-native.json` 的 SHA-256 为 `074e8954e00228c3d111e76f9a38f5a2210544de04e1d829a093c5ba677157b6`，`position-38/wave-038-038/independent-native.json` 为 `d8f198a9a5ac365727d09ad77a17fb6d323925bdb280be2a7b55eb90bbc99fbc`。
+
+总账核对既有 **19** 份回执及逐题结果一致。累计 **21** 份回执覆盖第 **1–8、11–24、26–38** 题，共 **35/120** 个位置，**34** 对共同有效，核验 **68** 份作答交换。TypeScript `950d17e` **30/34（88.24%）**、同期原生 MemOS OSS **26/34（76.47%）**，按未舍入分数相差 **+11.76** 个百分点（5 胜、28 平、1 负）。另 **85** 个位置尚未计入。复算新增模型调用为 **0**。目录 `ts-longmemeval-frozen-coverage-after38.92M5SFLZ` 下，`verified.json` 的 SHA-256 为 `65b0d435c9425f4d310839886b7ee40edb554bde55046234e3481c18710ac709`，`audit.py` 为 `9d65af5c5f0b6556a357130f25b5a68833935d9e0e740aaebb188fd39c400d7d`。
+
 标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。 按仓库说明补齐评估依赖并构建 TypeScript 后，在 `46f91ed` 的隔离工作树运行完整离线评估协议测试，**290** 项测试及 **32** 项子测试全部通过。
 
 第 **46–55** 题的两份原生检索均已核对冻结顺序、共享限流和 **10/10** 条出站查询摘要。标准入口的逐题控制器正等待第 **46** 题候选归档闭合。计划 `ts-longmemeval-46-55-standard.nd2sPbWC/plan.json` 的 SHA-256 为 `e002094ee946f17a5b4a93d4918aabf8fab29539bd3720758d2ce523faaa083e`。
