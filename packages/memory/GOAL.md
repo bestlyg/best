@@ -38,6 +38,8 @@
 
 - `2.0.2` 的 ReDial 全量复验已核验 **200/200** 条原生 MemOS OSS 检索，预检零新增模型调用。候选从空状态写入，两臂沿用原生提示与官方 Recall@5，已开始作答。[ReDial 统一预设原生配对](benchmarks/memoryagentbench-redial-transfer-report.md#202-统一预设的-redial-原生配对)
 
+- `2.0.2` 的 DBBench **151** 题对原生 SkillNudge + streamICL 已进入评分。ALFWorld **120** 局已通过原生工作进程和完整题序预检，等待两条现有 ALFWorld 批次结束。两项使用同一冻结预设，预检均为零模型调用。[DBBench 与 ALFWorld 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-dbbench-和-alfworld-原生复验)
+
 ## 私有化部署与延迟边界
 
 以客户私有化部署为主要场景。后台形成、反思、聚合和索引优先追求记忆质量，允许充分使用模型、Token 和交叉验证。查询理解、召回、重排、补查及上下文组装属于在线请求路径，持续看 P50、P95、P99、首 Token 及端到端延迟。优先把可复用计算前置，隔离在线与后台资源，同时保证更新、撤回及索引偏移的一致性。模型调用成本单独记录，选型以实际效果、泛化和在线体验为依据。

@@ -439,6 +439,12 @@ FactCon 32K 单跳、262K 单跳及 262K 多跳各用原冻结公开开发池的
 
 目录 `ts-factcon-qwen202-native300.HlLeDX70` 的 `plan.json` SHA-256 为 `fe389eafcab995691e4459e9ecdd3b066711c81abc3a9030bd25f9a1dae6a3a4`，`run.py` 为 `0c26922a42cce5562393bc0403cfd4ed330b01112c00ad340b743d650eba8fcd`。三项分别结算。单跳 262K 和多跳 262K 的冻结题位置摘要相同，两项的官方任务配置独立核验。
 
+#### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
+
+DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `1437923` 使用同一 `2.0.2` 冻结装配，两臂从空状态运行，主对照为原生 SkillNudge + streamICL。预检核对了官方题单、运行器、工具适配、MySQL **8.0.44** 的原镜像、原生提示、共享辅助模型与生成限流，新增模型调用 **0**。已进入评分，随后逐题重放双臂动作和官方判分。目录 `ts-dbbench-qwen202-native151.OkgINFUQ` 的 `plan.json` SHA-256 为 `329b993a03a0a9bac2d463b763bc61a774ed9ed56ccceb3f5a8718e137c8ec7e`，`run.py` 为 `5acc448e01e0da3abf459e803e9e02767fa063481edab87ed4f528ac7017c450`。
+
+ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同环境原生 SkillNudge + streamICL。预检验证了官方工作进程、全部任务顺序、原生模型设置与共享辅助模型，新增模型调用 **0**。统一预设使用上面同一份冻结装配。控制器等待周期技能批次和其后排队的分布式技能轨迹实验均到达终态，再从空状态运行双臂并独立重放。目录 `ts-alfworld-qwen202-native120.ZgmtdGAb` 的 `plan.json` SHA-256 为 `a2f0c5ab104869c32c9881266221cc5a8b1a1bd3df132f39f2ecb3a563ee81a4`，`run.py` 为 `41af43c90f635da7150a888d8125534e0b9a71c0f3347da400294da89267fd85`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
