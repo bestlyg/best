@@ -1144,3 +1144,44 @@ class ModelPassageFilter(PassageFilter):
                 raise InvalidPassageID("Invalid passage ID")
             ids.add(i)
         return sorted(ids)
+
+
+class SourceFallbackPassageFilter(PassageFilter):
+    """保留主筛选已收窄的原文区间，其余来源进入后备筛选。"""
+
+    def __init__(self, primary: PassageFilter, fallback: PassageFilter):
+        self.primary = primary
+        self.fallback = fallback
+        self.uses_model = primary.uses_model or fallback.uses_model
+
+    async def select(self, query, passages):
+        primary = await self.primary.select(query, passages)
+        if not primary:
+            return await self.fallback.select(query, passages)
+
+        available = {
+            ref: tuple(TextSpan(chunk.start_char, chunk.end_char) for chunk in chunks if chunk.text)
+            for ref, chunks in passages.items()
+        }
+        narrowed = {}
+        for ref, spans in primary.items():
+            if ref not in passages:
+                raise ValueError("Primary filter selected an unoffered reference")
+            if not spans:
+                continue
+            original = merge_text_spans(available[ref])
+            selected = merge_text_spans(spans)
+            if any(not any(part.start_char <= span.start_char and span.end_char <= part.end_char for part in original)
+                   for span in selected):
+                raise ValueError("Primary filter selected text outside the offered passages")
+            if original != selected:
+                narrowed[ref] = spans
+        if not narrowed:
+            return await self.fallback.select(query, passages)
+
+        remaining = {ref: chunks for ref, chunks in passages.items() if ref not in narrowed}
+        fallback = await self.fallback.select(query, MappingProxyType(remaining)) if remaining else None
+        if fallback is not None and fallback.keys() - remaining.keys():
+            raise ValueError("Fallback filter selected an unoffered reference")
+        secondary = available if fallback is None else fallback
+        return {ref: spans for ref in passages if (spans := narrowed.get(ref, secondary.get(ref)))}

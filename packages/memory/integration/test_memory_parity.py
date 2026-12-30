@@ -36,6 +36,7 @@ from best_memory.plugins.retrieval.passages import (
     RelevantSectionConfig,
     RelevantSectionFilter,
     SectionBoundary,
+    SourceFallbackPassageFilter,
     TermFeatures,
 )
 from best_memory.plugins.retrieval.retrievers import LexicalRetriever
@@ -80,7 +81,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
         {"id": "unrelated", "connection": "inline", "complete": True,
          "text": "Entry [a]\nBackup complete.\nEntry [b]\nImport scheduled."},
         {"id": "other-connection", "connection": "external", "complete": True,
-         "text": f"Entry [a]\n{common}\n{specific}"},
+         "text": f"Entry [a]\n{common}\n{specific}## Appendix\nInternal notes."},
         {"id": "limited", "connection": "inline", "complete": False,
          "text": f"Entry [a]\n{common}\n{specific}"},
     ]
@@ -237,6 +238,19 @@ async def test_cross_language_registry_and_unified_v2_parity():
         assert py_section_texts["repeated"] == [f"Entry [0]\n{common}\n"]
         for document in section_docs[3:]:
             assert py_section_texts[document["id"]] == [document["text"]]
+
+        fallback_sections = SourceFallbackPassageFilter(
+            section_filter, BeforeSectionFilter(SectionBoundary("## Appendix")),
+        )
+        fallback_spans = await fallback_sections.select(payload["sectionQuery"], py_section_inputs)
+        fallback_texts = {
+            ref.source_id: [py_section_inputs[ref][0].text[span.start_char:span.end_char] for span in spans]
+            for ref, spans in fallback_spans.items()
+        }
+        assert fallback_texts == ts["fallbackSectionTexts"]
+        assert fallback_texts["archive"] == [specific]
+        assert fallback_texts["other-connection"] == [f"Entry [a]\n{common}\n{specific}"]
+        assert fallback_texts["unrelated"] == py_section_texts["unrelated"]
 
         paragraph_filter = RelevantSectionFilter(RelevantSectionConfig(boundary="paragraph", scoring="bm25"))
         paragraphs = await paragraph_filter.select("Beacon", py_section_inputs)

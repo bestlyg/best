@@ -1178,3 +1178,54 @@ export function passagesFromEvidence(
   }
   return out;
 }
+
+
+export class SourceFallbackPassageFilter implements PassageFilter {
+  readonly usesModel: boolean;
+
+  constructor(
+    readonly primary: PassageFilter,
+    readonly fallback: PassageFilter,
+  ) {
+    this.usesModel = Boolean(primary.usesModel || fallback.usesModel);
+  }
+
+  async select(query: string, passages: ReadonlyMap<string, PassageEntry>) {
+    const primary = await this.primary.select(query, passages);
+    if (!primary?.size) return this.fallback.select(query, passages);
+
+    const available = allSpansOf(passages);
+    const narrowed = new Map<string, readonly TextSpan[]>();
+    for (const [key, spans] of primary) {
+      if (!passages.has(key)) throw Error("Primary filter selected an unoffered reference");
+      if (!spans.length) continue;
+      const original = mergeTextSpans(available.get(key) ?? []);
+      const selected = mergeTextSpans(spans);
+      if (spans.some(({ startChar, endChar }) =>
+        !Number.isSafeInteger(startChar) || !Number.isSafeInteger(endChar) || startChar >= endChar,
+      ) || selected.some(({ startChar, endChar }) =>
+        !original.some((span) => span.startChar <= startChar && endChar <= span.endChar),
+      )) {
+        throw RangeError("Primary filter selected text outside the offered passages");
+      }
+      if (original.length !== selected.length || original.some((span, index) =>
+        span.startChar !== selected[index].startChar || span.endChar !== selected[index].endChar,
+      )) {
+        narrowed.set(key, spans);
+      }
+    }
+    if (!narrowed.size) return this.fallback.select(query, passages);
+
+    const remaining = new Map([...passages].filter(([key]) => !narrowed.has(key)));
+    const fallback = remaining.size ? await this.fallback.select(query, remaining) : null;
+    for (const key of fallback?.keys() ?? []) {
+      if (!remaining.has(key)) throw Error("Fallback filter selected an unoffered reference");
+    }
+    const out = new Map<string, readonly TextSpan[]>();
+    for (const key of passages.keys()) {
+      const spans = narrowed.get(key) ?? (fallback ? fallback.get(key) : available.get(key));
+      if (spans?.length) out.set(key, spans);
+    }
+    return out;
+  }
+}

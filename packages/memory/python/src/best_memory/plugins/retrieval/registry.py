@@ -76,6 +76,7 @@ from .passages import (
     ModelPassageFilter,
     RelevantSectionConfig,
     RelevantSectionFilter,
+    SourceFallbackPassageFilter,
     SectionBoundary,
     SupportingPassageConfig,
     SupportingPassageFilter,
@@ -236,6 +237,9 @@ def register_retrieval(registry):
     registry.add("before.section", "passage_filter", SectionBoundary, BeforeSectionFilter)
     registry.add("lexical_window.passages", "passage_filter", LexicalWindowConfig, LexicalWindowFilter, ("locator",))
     registry.add("relevant.section", "passage_filter", RelevantSectionConfig, RelevantSectionFilter)
+    registry.add("source_fallback.passages", "passage_filter", EmptyConfig,
+                 lambda cfg, primary, fallback: SourceFallbackPassageFilter(primary, fallback),
+                 ("primary", "fallback"))
     registry.add("json.fields", "passage_filter", JsonFieldConfig, JsonFieldFilter)
     registry.add("json.first_line", "passage_filter", JsonFirstLineConfig, JsonFirstLineFilter)
     registry.add("all.spans", "span_selector", EmptyConfig, lambda cfg: AllSpansSelector())
