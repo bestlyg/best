@@ -1253,6 +1253,8 @@ LoCoMo 已完成首份完整公开开发历史 `conv-26` 的写入和 **5/5** �
 
 LoCoMo 评分计划 `ts-cachly-pilot-paired-locomo.EiYtCqXf/scoring/plan.json` 的 SHA-256 为 `13d9ea5faeadb66f86afe6abf586f6304acc290fea7c951c3c695a748f76c02f`。LongMemEval-S 的独立评分控制器 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ` 已启动并等待原生检索回执。两项使用现有共享生成限流。
 
+LoCoMo 的原生 Cachly 先导 **5/5** 题均共同有效。TypeScript `1437923` 与同批 Cachly 均为 **5/5（100.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。独立复判核验 **10** 项原生作答交互及 **20** 份实际作答和裁判收件，新增模型调用 **0**。同目录 `scoring/verified.json` 的 SHA-256 为 `5e4a1ed9213534ec57d9acb9aa5a9cf286ecd06f5e80b363be0a58330b7c9fe0`，`scoring/native.json` 为 `4e2d8ed8b22b9d6f0c66d16978213334c2effe9ba2203957520a4e27d2cfd04a`。AI-Memory-Book 同题先导使用该批已核验的候选作答作为复用来源。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
@@ -1276,6 +1278,8 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 首批 **3/120** 题已完成原生评分和独立复判，**3/3** 对共同有效。TypeScript `1437923` 与同批原生 AI-Memory-Book 均为 **2/3（66.67%）**，差 **0.00** 个百分点（0 胜、3 平、0 负）。核验 **6** 项原生作答交互、双方合计 **12** 份实际作答及裁判收件。复判新增模型调用 **0**。同一评分目录的 `verified.json` SHA-256 为 `ff9b590f0609f8c6948b5179efb71876c49ea01032ab7da26b11ad949eca2564`，`native.json` 为 `9c123c94b5c31cfce03737f2bbaebcbd0e6b9da69b57e5a740672234bb2a0cd5`。
 
 按首三题的原始题号对齐两个独立配对批次。BestMemory 的 **3/3** 份候选正文和实际作答请求摘要相等。三份返回文本各有变化，官方判分逐题一致。BestMemory 两批均为 **2/3**，同题 AI-Memory-Book 为 **2/3**，同题 MemOS OSS 为 **1/3**。两轮分别完成候选作答和原生复判，首三题的对齐新增模型调用 **0**。`ts-longmemeval-first-three-two-controls.6tx_iyt1/verified.json` 的 SHA-256 为 `af04a96e20362e0db7c6a7a90df310ef0dfcf181aee2de9dd5e27b6596598877`。
+
+第 **9–12** 题已完成四份候选入模和原生检索的离线预检，三份来自第 **9、10、12** 题的 BestMemory 作答通过原生请求及裁判交换核验，可在后续配对复用。预检新增模型调用 **0**，`initial-readiness.log` SHA-256 为 `d416bd27135ba07b5d04a76e86613e0d8d12a3284fad4f9dffcf6b33fd63dae4`。首次调度在校验等待进程的属主时退出，未创建评分回执。修复后 `ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z` 已开始等待 MemOS OSS 第 **11** 题和 AI-Memory-Book 第 **4–8** 题的独立复判，再按原题序评分。
 
 ### AI-Memory-Book 的 LoCoMo 共享对话先导
 
