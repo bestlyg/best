@@ -692,6 +692,159 @@ test("vector recall projects real chunk offsets after supplementary Unicode char
   assert.deepEqual(hit.spans, item.spans);
 });
 
+test("configured delivery expansion appends verified source passages within the remaining budget", async () => {
+  const space = new SpaceRef("tenant", "delivery-expansion");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const anchor = new MemoryRef(space, "summary", 1);
+  const sources = ["note alpha", "note beta", "note ignored"].map((text, index) => ({
+    ref: new SourceRef(space, "inline", String(index), "1"),
+    text,
+    speaker: "user",
+  }));
+  const registry = builtinRegistry();
+  registry.register({ pluginId: "test.anchor", port: "retriever", validate: (options) => options }, () => ({
+    async retrieve() {
+      return [{ ref: anchor, score: 1, channel: "summary" }];
+    },
+  }));
+  registry.register({ pluginId: "test.supplement", port: "passage_filter", validate: (options) => options }, () => ({
+    async select(_query, passages) {
+      const selected = new Map();
+      for (const source of sources.slice(0, 2)) {
+        if (passages.has(refKey(source.ref))) {
+          selected.set(refKey(source.ref), [{ startChar: 5, endChar: source.text.length }]);
+        }
+      }
+      return selected;
+    },
+  }));
+  registry.register({ pluginId: "test.supplement-ranker", port: "ranker", validate: (options) => options }, () => ({
+    async rank(_query, evidence) {
+      return [...evidence].reverse().map((item) => ({ ...item, text: "not the source" }));
+    },
+  }));
+  const runtime = await new PluginRuntime(registry, [
+    { name: "anchor", pluginId: "test.anchor" },
+    { name: "linked", pluginId: "source.lineage" },
+    { name: "filter", pluginId: "test.supplement" },
+    { name: "rank", pluginId: "test.supplement-ranker" },
+    {
+      name: "recall", pluginId: "recall.pipeline",
+      dependencies: {
+        retrievers: ["anchor"], delivery_expander: "linked",
+        supplement_filters: ["filter"], supplement_ranker: "rank",
+      },
+    },
+  ]).start();
+  try {
+    await using engine = await new MemoryEngine({ recallPipeline: runtime.get("recall", "recall") }).start();
+    await engine.observe(access, space, sources);
+    await engine.publish(access, {
+      operationId: "summary", expectedVersion: 0,
+      record: {
+        ref: anchor, layer: "episode", title: "Summary", subject: "user", speaker: "user",
+        content: "diagnosis", sources: sources.map(({ ref }) => ref),
+      },
+    });
+    const recall = (budget, options = {}) => engine.recall(access, "diagnosis", budget, {
+      overhead: (_, index) => index + 1, ...options,
+    });
+    const result = await recall(24);
+    assert.deepEqual(result.map((item) => item.text), ["diagnosis", "beta", "alpha"]);
+    assert.deepEqual(result[1].spans, [{ startChar: 5, endChar: 9 }]);
+    assert.deepEqual((await recall(16)).map((item) => item.text), ["diagnosis", "beta"]);
+    assert.deepEqual((await recall(24, { limit: 1 })).map((item) => item.text), ["diagnosis"]);
+    assert.deepEqual((await recall(24, { allowedRefs: [anchor, sources[0].ref] })).map((item) => item.text),
+      ["diagnosis", "alpha"]);
+    assert.deepEqual(await recall(24, { allowedRefs: [sources[0].ref] }), []);
+    await engine.publish(access, {
+      operationId: "withdraw-summary", expectedVersion: 1,
+      record: {
+        ref: new MemoryRef(space, "summary", 2), layer: "episode",
+        title: "Summary", subject: "user", speaker: "user", withdrawn: true,
+      },
+    });
+    assert.deepEqual(await recall(24), []);
+  } finally {
+    await runtime.close();
+  }
+});
+
+test("delivery expansion skips cropped sources and drops additions when their adjacent anchor is withdrawn", async () => {
+  const space = new SpaceRef("tenant", "adjacent-delivery");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const sources = [
+    ["before", "session", 1],
+    ["anchor", "session", 2],
+    ["cropped content", "session", 3],
+    ["other session", "separate", 1],
+  ].map(([text, session, ordinal], index) => ({
+    ref: new SourceRef(space, "inline", String(index), "1"),
+    text,
+    speaker: "user",
+    locator: { session, ordinal },
+  }));
+  const [before, anchor, cropped] = sources;
+  const registry = builtinRegistry();
+  let revokeOnRank = false;
+  let engine;
+  registry.register({ pluginId: "test.adjacent-hits", port: "retriever", validate: (options) => options }, () => ({
+    async retrieve() {
+      return [
+        { ref: anchor.ref, score: 1, channel: "lexical" },
+        { ref: cropped.ref, score: 0.5, channel: "lexical", spans: [{ startChar: 0, endChar: 7 }] },
+      ];
+    },
+  }));
+  registry.register({ pluginId: "test.anchor-composer", port: "composer", validate: (options) => options }, () => ({
+    async compose(_request, items) {
+      return items.filter((item) => refKey(item.ref) === refKey(anchor.ref));
+    },
+  }));
+  registry.register({ pluginId: "test.revoke-anchor", port: "ranker", validate: (options) => options }, () => ({
+    async rank(_query, items) {
+      if (revokeOnRank) {
+        await engine.observe(access, space, [{
+          ref: new SourceRef(space, "inline", anchor.ref.sourceId, "2"),
+          speaker: "user", withdrawn: true,
+        }]);
+      }
+      return items;
+    },
+  }));
+  const runtime = await new PluginRuntime(registry, [
+    { name: "store", pluginId: "memory.store" },
+    { name: "hits", pluginId: "test.adjacent-hits" },
+    { name: "composer", pluginId: "test.anchor-composer" },
+    { name: "adjacent", pluginId: "source.adjacent", dependencies: { store: "store" } },
+    { name: "rank", pluginId: "test.revoke-anchor" },
+    {
+      name: "recall", pluginId: "recall.pipeline",
+      dependencies: {
+        retrievers: ["hits"], composer: "composer", delivery_expander: "adjacent", supplement_ranker: "rank",
+      },
+    },
+  ]).start();
+  try {
+    await using memory = await new MemoryEngine({
+      store: runtime.get("store", "storage"),
+      recallPipeline: runtime.get("recall", "recall"),
+    }).start();
+    engine = memory;
+    await memory.observe(access, space, sources);
+    assert.deepEqual((await memory.recall(access, "context", 80)).map((item) => item.text), ["anchor", "before"]);
+    assert.deepEqual((await memory.recall(access, "context", 80, {
+      allowedRefs: [anchor.ref, cropped.ref],
+    })).map((item) => item.text), ["anchor"]);
+    assert.deepEqual((await memory.readEvidence(access, before.ref)).text, "before");
+    revokeOnRank = true;
+    assert.deepEqual(await memory.recall(access, "context", 80), []);
+    assert.deepEqual((await memory.readEvidence(access, before.ref)).text, "before");
+  } finally {
+    await runtime.close();
+  }
+});
+
 test("tool-gated session cohesion is independent of how hosts number messages", async (t) => {
   const space = new SpaceRef("t", "ordinal-encoding");
   const access = new AccessContext("t", "agent", [space], [space]);

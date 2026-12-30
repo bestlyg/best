@@ -226,6 +226,8 @@ export interface Expansion {
   via?: readonly MemoryRef[];
   deliveryGroup?: readonly Ref[];
   anchor?: Ref;
+  /** Links each proposed source to an item in the input evidence. */
+  anchors?: readonly { ref: SourceRef; anchor: Ref }[];
 }
 export interface MemoryRecord {
   ref: MemoryRef;

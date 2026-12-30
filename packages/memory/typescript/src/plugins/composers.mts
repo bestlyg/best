@@ -1269,6 +1269,13 @@ export interface RecallRunSelection {
   ) => Promise<PreparedFactPath | "ambiguous" | undefined>;
   /** @internal Rechecks the path at the final recall boundary. */
   deliverFactPath?: (path: PreparedFactPath, fallback: () => Promise<Evidence[]>) => Evidence[];
+  /** @internal Applies source policies before scoring supplemental evidence. */
+  supplement?: {
+    eligible(items: readonly Evidence[]): Promise<ReadonlySet<string>>;
+    canUseModel(item: Evidence): boolean;
+    checkpoint(): () => boolean;
+    record(ref: Ref, anchors: ReadonlySet<string>): void;
+  };
 }
 
 function narrowPassages(
@@ -1452,10 +1459,16 @@ export class RecallPipeline {
     const applyFilters = async (
       filters: readonly PassageFilter[] | undefined,
       sourceItems: Evidence[],
+      supplementCurrent?: () => boolean,
     ): Promise<Evidence[]> => {
       if (!filters?.length || !sourceItems.length) return sourceItems;
       let current = sourceItems;
       for (const filter of filters) {
+        if (supplementCurrent?.() === false) return [];
+        if (supplementCurrent && filter.usesModel && selection?.supplement) {
+          current = current.filter(selection.supplement.canUseModel);
+          if (!current.length) break;
+        }
         const passages = passagesFromEvidence(current, sourceLengths);
         const selected = await filter.select(request.query, passages);
         if (!selected) continue;
@@ -1464,7 +1477,8 @@ export class RecallPipeline {
           const key = refKey(item.ref);
           const spans = selected.get(key);
           if (!spans || !spans.length) continue;
-          next.push(narrowPassages(item, passages.get(key)!.chunks, spans, this.options.spanContext));
+          next.push(narrowPassages(item, passages.get(key)!.chunks, spans,
+            supplementCurrent ? undefined : this.options.spanContext));
         }
         if (next.length) current = next;
       }
@@ -1518,7 +1532,83 @@ export class RecallPipeline {
       if (excerpt) delivered = [excerpt];
     }
 
+    const beforeDelivery = delivered;
     delivered = await applyFilters(this.options.deliveryFilters, delivered);
+    const expander = this.options.deliveryExpander;
+    if (!expander || !delivered.length || delivered.length >= request.limit) return delivered;
+    let remaining = request.budget - delivered.reduce((used, item, index) => used + request.cost(item, index), 0);
+    if (remaining <= 0) return delivered;
+
+    const guard = selection?.supplement;
+    const current = guard?.checkpoint() ?? (() => true);
+    if (guard && ((await guard.eligible(delivered)).size !== delivered.length || !current())) {
+      return delivered;
+    }
+    const expansion = await expander.expand(request.access, request.query, delivered, request.allowedRefs);
+    if (expansion.via?.length || expansion.deliveryGroup?.length || !current()) return delivered;
+    const selected = new Set(delivered.map((item) => refKey(item.ref)));
+    const parents = new Map<string, Set<string>>();
+    const link = (ref: Ref, anchor: Ref) => {
+      const key = refKey(ref);
+      const anchorKey = refKey(anchor);
+      if (!selected.has(anchorKey)) return;
+      const refs = parents.get(key) ?? new Set<string>();
+      refs.add(anchorKey);
+      parents.set(key, refs);
+    };
+    for (const item of delivered) for (const source of item.sources) link(source, item.ref);
+    for (const { ref, anchor } of expansion.anchors ?? []) link(ref, anchor);
+    if (expansion.anchor) for (const ref of expansion.refs) link(ref, expansion.anchor);
+
+    const beforeCompose = new Map(filteredForCompose.map((item) => [refKey(item.ref), item]));
+    const croppedDelivery = new Set(beforeDelivery.map((item) => refKey(item.ref)));
+    const refs = unique(expansion.refs).filter((ref) => {
+      const key = refKey(ref);
+      if (!isSource(ref) || !request.access.permits(ref, request.allowedRefs) ||
+          selected.has(key) || croppedDelivery.has(key) || !parents.has(key)) return false;
+      // Never restore the full text of a source narrowed or rejected by a primary filter.
+      const prior = beforeCompose.get(key);
+      const projected = byKey.get(key);
+      const size = sourceLengths.get(key);
+      if (size === undefined) return true;
+      return [projected, prior].every((item) =>
+        item && !item.spans?.length && !item.deliveryGroup?.length && item.text.length === size);
+    }).slice(0, request.limit);
+    if (!refs.length) return delivered;
+    const proposed = new Set(refs.map(refKey));
+    let additions = uniqueEvidence(await resolveEvidence(refs))
+      .filter((item) => proposed.has(refKey(item.ref)) && !item.deliveryGroup?.length);
+    if (guard) {
+      const approved = await guard.eligible(additions);
+      if (!current()) return delivered;
+      additions = additions.filter((item) => approved.has(refKey(item.ref)));
+    }
+    for (const item of additions) sourceLengths.set(refKey(item.ref), item.text.length);
+    additions = await applyFilters([
+      ...(this.options.passageFilters ?? []), ...(compFilters ?? []),
+      ...(this.options.deliveryFilters ?? []), ...(this.options.supplementFilters ?? []),
+    ], additions, current);
+    const ranker = this.options.supplementRanker;
+    if (ranker && additions.length && (!guard || additions.every(guard.canUseModel))) {
+      if (!current()) return delivered;
+      const rankedAdditions = await ranker.rank(request.query, additions);
+      const canonical = new Map(additions.map((item) => [refKey(item.ref), item]));
+      additions = rankedAdditions.flatMap((entry) => {
+        const key = refKey("ref" in entry ? entry.ref : entry);
+        const item = canonical.get(key);
+        canonical.delete(key);
+        return item ? [item] : [];
+      });
+    }
+    if (!current()) return delivered;
+    for (const item of additions) {
+      if (delivered.length === request.limit) break;
+      const cost = request.cost(item, delivered.length);
+      if (cost > remaining) continue;
+      delivered.push(item);
+      remaining -= cost;
+      guard?.record(item.ref, parents.get(refKey(item.ref))!);
+    }
     return delivered;
   }
 }
