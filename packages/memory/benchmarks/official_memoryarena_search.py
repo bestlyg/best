@@ -620,7 +620,7 @@ def run(args, selected, protocol):
     assembly = None
     if args.output.exists():
         receipt = json.loads(args.output.read_text())
-        if receipt["protocol"] != protocol:
+        if fingerprint(receipt["protocol"]) != fingerprint(protocol):
             raise ValueError("Cannot resume a different progressive-search protocol")
         rows = {line["case"]: line for line in receipt["rows"]}
         assembly = receipt.get("candidate_assembly")

@@ -5342,6 +5342,41 @@ class EvaluationTierTests(unittest.TestCase):
             search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
                                            tool_omission_policy=policy)
 
+    def test_search_resume_compares_the_serialized_protocol(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        import official_memoryarena_search as search
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            args = Namespace(upstream=root, panels=root, assets=root, index=root, embedding=root, tokenizer=root,
+                             output=root / "search.json", memory_profile="full-source", shared_auxiliary=False,
+                             candidate_evidence_plugin=None, evidence_plugin=None)
+            protocol = {"raw_logs": str(root), "arms": ("control", "candidate"),
+                        "groups": ["case", "another"], "screening": {"units": [("case", 0), ("another", 0)]}}
+            receipt = {"protocol": json.loads(json.dumps(protocol)), "rows": []}
+            args.output.write_text(json.dumps(receipt))
+            judge = SimpleNamespace(parse_judge_response=None)
+            environment = SimpleNamespace(load_ground_truth=lambda _path: {})
+            native = (None, None, environment, None)
+            index = SimpleNamespace(encoder=None)
+            with (patch.dict(sys.modules, {"evaluate_with_openai": judge}),
+                  patch.object(search, "load_native", return_value=native),
+                  patch.object(search.configured, "request", return_value=None),
+                  patch.object(search, "BrowseCompSearchIndex", return_value=index),
+                  patch.object(search, "ToolTokenizer"),
+                  patch.object(search, "verify_search_auxiliary", side_effect=RuntimeError("verified checkpoint")) as verify):
+                with self.assertRaisesRegex(RuntimeError, "verified checkpoint"):
+                    search.run(args, [], protocol)
+                verify.assert_called_once_with(None, receipt)
+                receipt["protocol"]["screening"]["units"].reverse()
+                args.output.write_text(json.dumps(receipt))
+                with self.assertRaisesRegex(ValueError, "different progressive-search protocol"):
+                    search.run(args, [], protocol)
+                self.assertEqual(verify.call_count, 1)
+
     def test_search_shared_auxiliary_verifies_only_candidate_memory_receipts(self):
         from dataclasses import asdict
         from hashlib import sha256
