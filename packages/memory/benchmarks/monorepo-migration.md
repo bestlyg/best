@@ -848,7 +848,16 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 | FactCon 32K 单跳 | 1 | 5/5 | 1,053 → 11,062 |
 | ReDial | 1 | 5/5 | 847 → 11,369 |
 
-本次复放执行 **20** 次嵌入和 **40** 次重排，作答及判分调用均为 **0**。段落扩展的质量影响仍待原生作答验证。回执 `ts-qwen202-context-expansion-replay.iEIiyRq8/verified.json` SHA-256 为 `a399cd6c593a50754375161f759eef7743de7a7c4104db29cd506f7e81cd6f8e`，同目录 `plan.json` SHA-256 为 `e86b4430408d245bd8955f82c72772d718fc1a9a81ff41ab39578eebf1eeb301`。
+本次复放执行 **20** 次嵌入和 **40** 次重排，作答及判分调用均为 **0**。回执 `ts-qwen202-context-expansion-replay.iEIiyRq8/verified.json` SHA-256 为 `a399cd6c593a50754375161f759eef7743de7a7c4104db29cd506f7e81cd6f8e`，同目录 `plan.json` SHA-256 为 `e86b4430408d245bd8955f82c72772d718fc1a9a81ff41ab39578eebf1eeb301`。
+
+将 FactCon 32K 单跳和 ReDial 的全部 **10** 道复放题按冻结顺序做两臂新作答。作答前逐字验证基准请求与原归档一致。两臂轮换先答顺序，使用相同原生模板、问题、Qwen 模型、共享准入和关闭思考设置。作答上限沿用 FactCon 的 **10** 个 token 与 ReDial 的 **300** 个 token。变体只使用去掉长度门槛后实际组装的正文。
+
+| 开发面板 | 官方指标 | 共同有效 / 计划 | 统一预设 | 长度门槛 0 | 差值（百分点） | 变体胜 / 平 / 负 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| FactCon 32K 单跳 | SubEM | 5/5 | 80.00%（4/5） | 60.00%（3/5） | −20.00 | 0 / 4 / 1 |
+| ReDial | Recall@5 | 5/5 | 0.00% | 10.00% | +10.00 | 1 / 4 / 0 |
+
+独立进程从 **20** 份作答收件复算原生分数。两个面板分别只在一题上出现差异，方向相反，统一预设沿用 **140**。此次为阈值消融，完整原生竞品配对各自继续结算。回执 `ts-qwen202-context-expansion-native-ab.5zL9eAZ9/answer-verified.json` SHA-256 为 `1fa605fcff048550053b4a6156e2a783cd5281b1408c530a21482de628465afb`，同目录 `answer-plan.json` 为 `1e2e65ef364b0a4dd7f4f23224541eb6b0b0163f2550eb343660344b31b2d657`。
 
 #### EventQA 第五份历史的分段离线复判
 
