@@ -1480,6 +1480,15 @@ TypeScript `e5edb7b1` 固定上述 **30** 道公开开发题，复放统一预�
 
 提高上限后双方都正常结束，候选平均 F1 下降 **0.61** 个百分点，原生对照提高 **3.62** 个百分点。正式开发配对沿用原生 **1,200** token 上限。`ts-infbench-answer-length-prefix12.olSIhTZr/verified.json` 的 SHA-256 为 `9ee2f7ea73b9c13882b8b719bdcf746ba33ef1749ec12d18f1e6b89eb0cdcc42`，同目录 `audit.py` 为 `4cbf8441ce4adde30bade3752adf6cd4f57a10552535e3f2608687e79a91f6c4`。
 
+冻结序列前 **17/25** 题独立复判完成，**17/17** 对四臂共同有效，前 **12** 题的逐题作答、裁判收件和判分一致。累计核验 **68** 次作答和 **207** 次裁判调用，独立复判新增模型调用 **0**。
+
+| 两侧共同作答上限 | TypeScript `274ff2e` F1 | 同批原生 MemOS OSS F1 | 差值（百分点） | TypeScript 胜 / 平 / 负 | 两侧以 `length` 结束 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,200 token | 36.81% | 16.41% | +20.40 | 14 / 0 / 3 | 13 / 2 |
+| 2,400 token | 38.26% | 18.35% | +19.92 | 13 / 0 / 4 | 0 / 0 |
+
+按未舍入分数，提高作答上限使候选和原生对照分别提升 **1.46** 和 **1.94** 个百分点。候选平均 F1 的变化方向与前 **12** 题不同，继续按冻结顺序结算剩余题。正式开发配对沿用 **1,200** token。目录 `ts-infbench-answer-length-prefix17.LGMohKjF` 的 `verified.json` SHA-256 为 `058de73ca5dbaf876bae80d8083a2ca95ff9bf530ebe086ca1e2322570e5b8a7`，`audit.py` 为 `97251fb6d73f768c08de0286b45d2772b1a2d6593728735494e37ea734299198`。
+
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
 默认分组离线复放了 **56** 次逐请求核验的摘要，在第 **57** 次请求定位到 **11,385** 字符的原输入。按冻结模型和相同请求摘要隔离复验，**1,024** 和 **2,048** token 两档都以 `length` 结束。用回移植 `274ff2e` 启用条件式 **4,096** token 重试，保留原分组、提示、原生检索、限流及判分。该补跑经远端模拟回归和 **56** 次零模型重建通过预检，已进入原生配对。离线复放 `ts-infbench-window13-default-formation-replay.cxavy649/verified.json` SHA-256 为 `8035b09f0d4f99af89df429d858a7924a3b7dc66e412d710ad87699f10104f19`。边界复验 `ts-infbench-window13-default-summary-boundary.Q63dQw2X/verified.json` 为 `1aa6ffc7f7f4400079f4518fee6858146006321b72041722f781f0e25f6bde14`，补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/plan.json` 为 `76e3db14525ebeab20075272ed1c37938b4efb8241b92dc76a432b3a620d3ebd`。
