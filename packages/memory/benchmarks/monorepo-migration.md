@@ -714,6 +714,12 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 `ts-eventqa-fourth-native-prefix100.34BOtfp8` 的 `verified.json` SHA-256 为 `a64aed03cedac3cd6418cb155fc8745cdffa0e1f178cce8e10b0a2f692ae55e7`，`native.json` 为 `62f1676d54ec71089a0290d7d781b54a153752697411a36266f955ba4700846a`，`summary.json` 为 `e7dc787628e3a7ea92ffd0831e547f88f414b27f31fe676e2bdba9ab38fb2639`。原控制器 `ts-eventqa-native-add-score-gate.LkRF532m/history-03/verified.json` 为 `bd5e73593ec540134c8057a07ca67914be2b69c96e82a952ac64b2349be2e1f3`。
 
+#### EventQA 第五份历史的分段离线复判
+
+第五份历史的原生 MemOS OSS 检索恢复 **100/100** 条。前 **400** 条和第四份历史的冻结快照逐条一致。隔离检索恢复回执 `ts-eventqa-native-add-read-recovery.2Nx75T7g/history-04/verified.json` SHA-256 为 `6839eef384a6e779ba2103cd539181e74985075b9c827811ba99c518df9a9cc6`，评分沿用该回执对应的 **500** 条检索快照，SHA-256 为 `0880d7e7450fa0f31ec106d64a6adc97a401475c8d37e42916ee497f8b31ea24`。
+
+独立控制器以 **25、50、75、100** 个双臂已落盘题为检查点。预检确认题序、候选归档、原生 MemOS OSS 收件、共享限流和前四份历史的累计分数，从原作答快照离线复算第一个配对的两侧原生判分。预检时原评分队列已落盘 **13** 题，复判控制器在等待首个固定节点，模型调用为 **0**。目录 `ts-eventqa-fifth-native-milestones.ihyNeU0J` 的 `plan.json` SHA-256 为 `6deebe54bafbc9fe4a0e6d5b05704499b633b725030d2193835eb366f4d3e35a`，`preflight.json` 为 `5df505e031ec637bc23f03a2771eac855839b7e0dc5358b0c16f899060ca50e2`。
+
 #### EventQA 第三、四份历史的字面覆盖与作答诊断
 
 按官方归一化规则复查第三份历史与第四份前缀的 **150** 道已复判开发题，逐字重建两臂的交付正文并复算 **300** 项原生判分。两段中 **150/150** 道题面包含至少一项参考字面，历史独有的参考字面计数为 **0/150**。有两道题的历史及候选交付也包含该字面，原生 MemOS OSS 的这两份交付未命中该字面。两臂共 **300/300** 份作答以 `stop` 结束。第三段的候选与原生 MemOS OSS 的入模字符数中位数分别为 **13,365.5** 和 **47,966**，第四段分别为 **12,570** 和 **47,962.5**。字面只用于作答后的归档诊断，新增模型调用 **0** 次。
@@ -906,6 +912,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 全池第 **1–3** 题均已独立复判，**3/3** 对共同有效。TypeScript `274ff2e` 的平均 F1 为 **23.60%**，同批原生 MemOS OSS 为 **17.21%**，差 **+6.39** 个百分点（2 胜、0 平、1 负）。三题逐条核对冻结顺序、原生检索及共同有效作答。复判绑定 **6** 项原生判分，复算未新增模型调用。目录 `ts-infbench-character-frozen-prefix03.Z3kjL3Gv` 下，`verified.json` SHA-256 为 `becb20b3ad3bcd7d946e9366eae4d5f4e7fe070e37929af34b4fee2d8f3269b8`，`audit.py` 为 `ea5614a9d95cf1647d8a0a7408ecba23f6fe3010d6217935b38f87013d6a77d0`。控制器按原顺序进入第 **4** 题。
 
 全池继续独立复判至 **10/100** 题，前 **3** 题的输入、原生评分及复判摘要逐项一致，新增 **7/7** 对有效。TypeScript `274ff2e` 平均 F1 **36.30%**，同批原生 MemOS OSS **15.09%**（**+21.21** 个百分点，8 胜、0 平、2 负）。复算核验 **20** 项原生判分，新增模型调用为 **0**。目录 `ts-infbench-character-frozen-prefix10.1VxGNqXK` 中，`verified.json` SHA-256 为 `510b334b0e588a2c068687edc0e00105af68453ce3d84ad4141ff60c625fbb7e`，`audit.py` 为 `9715e9b9e36d80f056f528476519459ae9ddff60e902994c1234f3d66fbce06e`。
+
+全池第 **11** 题通过两臂原生判分复算，TypeScript `274ff2e` F1 为 **19.83%**，同批原生 MemOS OSS 为 **0.00%**。原始协议与前十题一致，前十题的作答、检索和预检回执逐项核对。累计 **11/100** 题已复判，**11/11** 对共同有效，平均 F1 **34.80% 对 13.72%**（按未舍入分数 **+21.09** 个百分点，9 胜、0 平、2 负）。新增模型调用 **0**。目录 `ts-infbench-character-frozen-prefix11.2emhkAFi` 的 `verified.json` SHA-256 为 `09441a341b10bcb9061757d06a3ca56acd3771ce2a7ddaef6ab85a6907a995e9`，第 **11** 题独立原生回执为 `3b2f56d8a610b8462c401d61134868b52d3bc380976ee38232e68918e93b615d`，原始检索为 `d0d1b51af96f53a867ad39d8b8cc7366e67c49f9c636f1f3f50e4b34702263af`。
 
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
