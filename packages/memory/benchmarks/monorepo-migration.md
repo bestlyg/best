@@ -1537,6 +1537,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 目录 `ts-osbench-windowed-skills-interim125.O4xXyCSW` 的 `verified.json` SHA-256 为 `0d5004731ac2c4d777ba497c9b1a3f8a7eb1ef67418948d4270a3cd09ff236da`，冻结快照 `os-snapshot.json` 为 `4dfe78977ffe169f256f21ff10f8038cd51380639af3189e10cc207357b5d47a`，同题比较 `paired-comparison.json` 为 `7a2476bef95ccdbed206fd6099384825ba84f408e0a7e994f50d1543ac7548aa`。
 
+周期技能配置继续复判至 **133/150** 题，前 **125** 份原始回执逐条一致。新增 **8** 题全部有效，复放双方 **16** 条原生轨迹与 **70** 次动作，模型调用 **0** 次。当前 **133/133** 对有效，TypeScript **119/133（89.47%）**、同批原生 SkillNudge + streamICL **118/133（88.72%）**（**+0.75** 个百分点，4 胜、126 平、3 负）。全量冻结队列继续运行。
+
+与默认装配的 **132** 个四臂有效同题上，周期技能候选 **118/132**、默认候选 **119/132**（**−0.76** 个百分点，1 胜、129 平、2 负），两批的原生对照分别为 **117/132**、**120/132**。目录 `ts-osbench-windowed-skills-interim133.11jBYaE9` 的 `verified.json` SHA-256 为 `c1fc5307c2c781e4b07be1f94d7828045c26e1c1aaedcc4702e484496b06c551`，`os-snapshot.json` 为 `48d2e1bae59d9948c5c93e632deb56880c315fb29e2643646f58df981466956e`，同题比较 `paired-comparison.json` 为 `1eb168fc00d297f3dda30bead5a83a4cf3b0e318d741801db6dfa10ccda8deb3`。
+
 #### OSBench 已复判负题的工具观察与最终选择
 
 从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。
@@ -2045,6 +2049,10 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 同题原生检索沿用已经验证的 **61–65** 分片，SHA-256 为 `c1b859c5cf83d647128e698d9df794486bb51639355df908753579f6edcaecc9`。独立评分进程 `ts-longmemeval-position61-native-pair.Dl6uYaC6` 等待隔离候选原生入模归档通过复验，再执行双臂作答和独立复判。隔离数据库首次进度核验已写入 **550** 个版本，仍在形成。若原队列先形成可用归档，则由原接续评分进程处理该题。
 
 `ts-longmemeval-position61-candidate-archive.CBG7X0N8/plan.json` SHA-256 为 `8738ab41c67b316bd4b5bd76bc607e6045ea43d43048350581136e4c75db08a5`，同目录 `preflight.json` 为 `9ec0458b814858bfc83ed0588bc0ef2535af734830861b7b3a4dbb7b979f869e`。
+
+独立串行接续已冻结第 **62–120** 题。使用同一 `950d17e` TypeScript 候选、宿主桥接、冻结题序、原生 MemOS OSS 检索和 `50091ca` 评分入口。控制器重新核对标准尾段的 **12** 份检索及其独立预检摘要。第 **62** 题实际 SDK 接收 **454** 条来源，抽读首、中、尾三条逐字一致，原协议、装配和历史摘要一致，模型调用为 **0**。控制器等待第 **61** 题的独立归档到达终态，再处理原队列尚未认领的历史。独立完成的历史逐题核验候选入模、原生双臂作答及判分。原队列及现有评分继续运行。
+
+接续目录 `ts-longmemeval-frozen-isolated-tail.719sjTHi/plan.json` SHA-256 为 `eb8c9237f183a5d096cb402a86eb2bfb640e0532dcc2f286877b525740500e6e`，控制器 `run.py` 为 `2ba36046761d4ba25e2ad7eecfe3f7cd7f5e016eeec59980d4f44b694fbcb6ed`，第 **62** 题预检 `preflight-062/preflight.json` 为 `a32e1eee2bf6c1fb4a980575400ae7d707150286334e3b1f0c8ced2741deebf8`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
