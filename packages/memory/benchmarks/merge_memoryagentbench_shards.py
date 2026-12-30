@@ -537,7 +537,7 @@ def regrade(protocol, rows, upstream, config_path, dataset, *, planning_audit=No
                 if context is not None:
                     request = dict(model=protocol["model"], temperature=0,
                                    messages=format_chat(message=context + "\n" + query, system_message=system))
-                    if saved is not None and (name == CONFIGURED or verify_native_request):
+                    if saved is not None and (name in (CONFIGURED, MEMOS) or verify_native_request):
                         archived = {key: value for key, value in saved["requests"][name].items() if key != "usage"}
                         if (saved["context"][name] != context or archived != {
                             **request, "thinking": protocol["thinking"], "max_tokens": protocol["generation_max_length"],
@@ -687,6 +687,10 @@ def main():
         if protocol.get("configured_delivery"):
             protocol["verified_configured_reader_inputs"] = sum(
                 delivered(row["arms"][CONFIGURED]) and "answer_exchange" in row["arms"][CONFIGURED] for row in rows
+            )
+        if local_receipt is not None and MEMOS in protocol["arms"]:
+            protocol["verified_memos_answer_requests"] = sum(
+                delivered(row["arms"][MEMOS]) and "answer_exchange" in row["arms"][MEMOS] for row in rows
             )
         if audit is not None:
             protocol["planning_audit_sha"] = digest(Path(__file__).with_name("replay_planning.py"))

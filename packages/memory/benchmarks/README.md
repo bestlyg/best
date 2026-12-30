@@ -59,6 +59,8 @@ NO_PROXY='*' no_proxy='*' TMPDIR=/private/tmp uv run --locked \
 
 配对时 ALFWorld 指定 `--alfworld-baseline skill_nudge_stream_icl`，Travel 指定隔离的 `--travel-hy-memory-url`。Persona 使用 `--memos-worker-pool`，不要再指定数量。LoCoMo 先用 `--archive-for-native-answers`，再用下文的 `answer_dialogue_memos.py` 进行原生配对。基础线、公开归档和未审核的原生结果单列。
 
+MemoryAgentBench 的原生 MemOS OSS 配对使用原始本地归档复判时，逐字核对对照臂实际作答请求和官方模板。复判输出的 `verified_memos_answer_requests` 记录已校验的 MemOS OSS 请求数。未归档的历史回执仍按原生检索和答题交换摘要复算。
+
 覆盖检查只读公开开发汇总与冻结信息。按单项、单批共同有效样本计算 100 对的缺口。每个框架至少一项达量才计入框架覆盖数，仍须逐项复核主对照、独立历史、分数和退化。MemOS 专用回执另看原生报告。即使四个框架的样本量均满足，也不能据此声称通过最终验收。
 
 ## 核对本轮预设

@@ -435,6 +435,10 @@ EventQA 复验使用五份冻结公开开发历史共 **500** 题，TypeScript �
 
 首 **100/500** 题中 **100/100** 对共同有效。TypeScript `1437923` 的 SubEM 为 **81/100（81.00%）**，同批原生 MemOS OSS **82/100（82.00%）**，差 **−1.00** 个百分点（11 胜、77 平、12 负）。新增 **25/25** 对中两臂分别为 **18/25** 和 **21/25**（2 胜、18 平、5 负）。前 **75** 题的原始记录、归档摘要和判分逐项一致。复建 **200** 份实际作答请求并逐字核对原生提示，复算 **200** 项原生判分，新增模型调用为 **0**。回执 `ts-qwen202-eventqa-prompt-prefix100.gJRN7av4/verified.json` SHA-256 为 `546bbec45e7a01f4717855e808c9cfee23d104189f2153775d2c6b9f72151a79`，同目录原始快照 `eventqa-full.json` 为 `9d7d9a8ef854a666302bf7a4486177f70d75359eca3520dfd9d85a38d81dcb24`。
 
+前 **200** 题的原生提示核验已启动，继续使用相同冻结题序，复核前 **100** 题的原始记录与逐题复判后再结算。控制器 `ts-qwen202-eventqa-prompt-prefix200.KxddTOxp/plan.json` SHA-256 为 `dd30c61e44acf0ed3d7531ba6b23db0120da918a28bb95856e16a26ada697c7a`。计划新增作答及裁判调用为 **0**。
+
+MemoryAgentBench 常规归档复判现会用原生召回正文和官方模板逐字核对 MemOS OSS 的实际作答请求。24 复放上述 EventQA 的 **100** 对和 ReDial 的 **25** 对，核验 **125** 份 MemOS OSS 原始请求并复算两臂共 **250** 项原生判分，新增模型调用为 **0**。回执 `ts-mab-memos-native-request-check.r9PaPjTY/audit.json` SHA-256 为 `273a52265094807f96246ac53be37fb228c61b1560a4fa3d5045871ff4880763`。
+
 OSBench 使用同一 `2.0.2` 冻结预设、`2026-W53` 的完整公开开发题序 **150** 题和原生 SkillNudge + streamICL。预检核对原生运行器、适配器、工具镜像、环境、辅助模型和共享生成限流，新增模型调用 **0**。控制器等待三个已排队的 OSBench 批次完成，再从空状态运行双臂并重放动作评分。目录 `ts-osbench-qwen202-native150.GbkFwrXz` 的 `plan.json` SHA-256 为 `c039be2d077db8d80b474668a2f3bf8722e686380ed9fe7445f57fe76728aa5f`，`run.py` 为 `4323a6a5316e0153729f5966867ba0e818060f84b0f69dee4373934a84dba999`。两项均使用公开开发题单，统一预设、旧版及实验选配按各自冻结配置结算。独立留出继续封存。
 
 #### 2.0.2 统一预设的 FactCon 三项原生复验
@@ -446,6 +450,8 @@ FactCon 32K 单跳、262K 单跳及 262K 多跳各用原冻结公开开发池的
 FactCon 32K 单跳已独立复判冻结题序前 **10/100** 题。**10/10** 对共同有效，TypeScript `1437923` 的 SubEM **8/10（80.00%）**，同批原生 agentmemory **7/10（70.00%）**，差 **+10.00** 个百分点（2 胜、7 平、1 负）。**20** 份实际作答请求逐字匹配官方模板及各臂证据，独立复算 **20** 项原生判分，新增模型调用 **0**。回执 `ts-qwen202-native-prefix10-mab.zU2ojb9c/factcon-sh32k/verified.json` SHA-256 为 `356442fe3269a65bd8e0d6716529c311987a67e3330427e0eb672bb0c6e7f74b`。
 
 FactCon 32K 单跳复判扩展至前 **25/100** 题，原 **10** 份快照和原始作答回执逐项一致。**25/25** 对共同有效，TypeScript `1437923` **23/25（92.00%）**、同批原生 agentmemory **20/25（80.00%）**，差 **+12.00** 个百分点（4 胜、20 平、1 负）。**50** 份实际作答请求逐字匹配原生模板与证据，**50** 项 SubEM 判分复算一致，新增模型调用 **0**。回执 `ts-qwen202-native-prefix25-mab.RN01pYav/factcon-sh32k/verified.json` SHA-256 为 `b31fcd47fca03931ee19eaca5734da9dda91a70f2e1208d566b0a8af1f0035db`。
+
+前 **50/100** 题独立复判全部有效。TypeScript `1437923` 的 SubEM **45/50（90.00%）**，同批原生 agentmemory **42/50（84.00%）**，差 **+6.00** 个百分点（6 胜、41 平、3 负）。新增 **25** 对两侧各答对 **22** 题。前 **25** 题的原始快照和作答归档摘要逐项一致。**100** 份实际作答请求和 **100** 项原生判分通过复核，新增模型调用为 **0**。回执 `ts-qwen202-factcon-sh32k-native-prefix50-v2.HB1BfbVN/factcon-sh32k/verified.json` SHA-256 为 `5d03b25693bedcc507c95fdf7e713da7168e8b154a0646cf7bdd6e84c2524679`，同目录快照 `factcon-sh32k.json` 为 `e41df08483b97084845b771a591acc461ff50b834a2ae20f4fe9b1885c09bf97`。
 
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 

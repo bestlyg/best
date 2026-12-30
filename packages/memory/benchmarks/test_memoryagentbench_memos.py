@@ -1,4 +1,5 @@
 import asyncio
+from copy import deepcopy
 from dataclasses import asdict
 from datetime import UTC, datetime
 from hashlib import sha256
@@ -471,3 +472,56 @@ def test_checkpoint_regrade_requires_the_original_full_draw_and_arm_order(tmp_pa
     with pytest.raises(ValueError, match="original retrieval receipt and query order"):
         altered = dict(merged, memos=dict(merged["memos"], queries=fingerprint(units[offset:offset + 1])))
         merger.regrade(altered, selected, None, None, None, memos_reference=reference, completed_prefix=True)
+
+
+def test_memos_regrade_checks_the_archived_answer_request(tmp_path, monkeypatch):
+    merger = merge_memoryagentbench_shards
+    native, candidate = "memos-oss", "configured"
+    metric = "substring_exact_match"
+    unit = ("history", 0)
+    raw_query, question, system = "raw query", "formatted question", "official system"
+    retrieved = "example retrieval"
+    context, refs = merger.render_context([(0, retrieved)], 48000)
+    config = {"sub_dataset": "fixture", "generation_max_length": 40}
+    protocol = {
+        "primary_metric": metric, "arms": [native, candidate], "split": "dev",
+        "model": "shared-model", "budget": 48000, "thinking": False, "generation_max_length": 40,
+        "execution_environment": {"host": "T440-24"},
+        "memos": {"queries": fingerprint([list(unit)]), "retrieval_sha256": "frozen", "host": "T440-24"},
+    }
+
+    def format_chat(*, message, system_message):
+        return [{"role": "system", "content": system_message}, {"role": "user", "content": message}]
+
+    request = {"model": protocol["model"], "temperature": 0,
+               "messages": format_chat(message=context + "\n" + question, system_message=system)}
+    result = {"evidence": refs, "context_chars": len(context), "context_sha256": sha256(context.encode()).hexdigest(),
+              "native_memos_query_sha256": "query", "native_memos_context_sha256": "retrieved",
+              "answer": "sample", "finish_reason": "stop", "answer_response_model": protocol["model"],
+              "correct": True, "metrics": {metric: 1.0}}
+    result["answer_exchange"] = merger.dialogue_digest(request, False, 40, [result["answer"], result["finish_reason"]])
+    row = {"case": unit[0], "index": unit[1], "arms": {
+        native: result, candidate: {"error": "fixture failure", "error_stage": "recall"},
+    }}
+    saved = {"question": {"raw": raw_query, "text": question}, "context": {native: context},
+             "requests": {native: {**deepcopy(request), "thinking": False, "max_tokens": 40, "usage": {}}}}
+    monkeypatch.setattr(merger, "verified_inputs", lambda *_: (
+        config, {unit[0]: {}}, (None, None, format_chat, None, lambda *_: system, None),
+    ))
+    monkeypatch.setattr(merger, "official_conversation", lambda *_: ([], [(question, "gold", "id")], [raw_query]))
+    monkeypatch.setattr(merger, "reference_inputs", lambda *_: ({}, {unit: raw_query}))
+    monkeypatch.setattr(merger, "reference_protocol", lambda _: {})
+    monkeypatch.setattr(merger, "read_reference", lambda *_, **__: ({unit: {
+        "context": retrieved, "recall_query_sha256": "query", "context_sha256": "retrieved",
+    }}, {}, {}, "T440-24"))
+    monkeypatch.setattr(merger, "native_grade", lambda *_: {"correct": True, "metrics": {metric: 1.0}})
+    monkeypatch.setattr(merger, "read_archived_question", lambda *_: (tmp_path, b"", saved))
+
+    def regrade():
+        return merger.regrade(protocol, [row], None, None, None, memos_reference=tmp_path / "retrieval.json",
+                              local_receipt=tmp_path / "result.json")
+
+    assert regrade() == 1
+    saved["requests"][native]["messages"][0]["content"] = "different archived system"
+    with pytest.raises(ValueError, match="answer request differs from official template"):
+        regrade()
