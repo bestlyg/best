@@ -260,7 +260,9 @@ def merge_travel(shards, cases, selected, directory, *, methods=None):
 
 def merge_search(shards, cases, selected, upstream, tokenizer):
     """核验双臂当前尝试的原生日志与裁判结果，再按组汇总。"""
-    from official_memoryarena_search import ARMS, BASELINES, SEARCH_ROOT, summarize, verify_search_arm
+    from official_memoryarena_search import (
+        ARMS, BASELINES, SEARCH_ROOT, summarize, verify_search_arm, verify_search_auxiliary,
+    )
 
     sys.path.insert(0, str(upstream / SEARCH_ROOT))
     from evaluate_with_openai import parse_judge_response
@@ -271,6 +273,7 @@ def merge_search(shards, cases, selected, upstream, tokenizer):
         raise ValueError("Unexpected progressive-search memory methods")
     for shard in shards:
         native_root = Path(shard["protocol"]["raw_logs"]).resolve()
+        verify_search_auxiliary(native_root.parent / "auxiliary/manifest.json", shard)
         for row in shard["rows"]:
             case = row["case"]
             if case in rows or set(row["arms"]) != set(arms):

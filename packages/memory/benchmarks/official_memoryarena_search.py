@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import OrderedDict
-from contextlib import ExitStack, contextmanager, redirect_stdout, nullcontext
+from contextlib import AsyncExitStack, ExitStack, contextmanager, redirect_stdout, nullcontext
 import getpass
 from hashlib import sha256
 from importlib.metadata import version
@@ -17,6 +17,7 @@ from pathlib import Path
 
 import configured_candidate as configured
 import evaluation_tiers as tiers
+from auxiliary_models import AuxiliaryModels, open_shared_auxiliary
 from product_baseline import (
     EXCERPT_FALLBACK, PRODUCT, WINDOW, WINDOW_ABLATIONS, WINDOW_SELECTORS, development, evaluation,
     fingerprint, frozen_config,
@@ -552,6 +553,29 @@ def verify_search_arm(case, name, arm, questions, native_root, parse_judge_respo
         raise ValueError("Progressive-search arm score differs")
 
 
+def verify_search_auxiliary(manifest, document):
+    """Check shared-memory service receipts independently of the public search tool."""
+    protocol = document["protocol"]
+    if "auxiliary_manifest" not in protocol:
+        return
+    baseline, candidate = protocol["arms"]
+    raw = manifest.read_bytes()
+    if not (sha256(raw).hexdigest() == protocol["evaluation"]["config"]["host_embedding_sha256"]
+            == protocol["auxiliary_manifest"]):
+        raise ValueError("Search candidate and runner use different auxiliary manifests")
+    spec = AuxiliaryModels(**json.loads(raw)["configuration"])
+    for row in document["rows"]:
+        arms = row["arms"]
+        if "auxiliary_audit" in arms.get(baseline, {}):
+            raise ValueError("Native Search control cannot claim candidate auxiliary receipts")
+        if candidate not in arms:
+            continue
+        arm = arms[candidate]
+        roles = spec.verified_roles(arm["auxiliary_audit"])
+        if type(arm.get("correct")) is bool and len(arm["steps"]) > 1 and "embedding" not in roles:
+            raise ValueError("Search candidate is missing shared memory embedding receipts")
+
+
 def complete_search_group(row, order, run_arm, checkpoint):
     """逐臂提交，继续运行时保留已验证的判分和历史无效尝试。"""
     for name in order:
@@ -583,8 +607,12 @@ def run(args, selected, protocol):
         module, factory = BASELINES[baseline]
         reference = native_memory_client(args.upstream, module, factory, **protocol["baseline_options"])
     index = BrowseCompSearchIndex(args.assets, args.index, args.embedding)
-    embedding = (LocalE5(args.embedding, cache_queries=False)
-                 if args.memory_profile in (PRODUCT, configured.CONFIGURED) else index.encoder)
+    shared_manifest = args.embedding_dir / "manifest.json" if args.shared_auxiliary else None
+    if shared_manifest is not None:
+        embedding = None
+    else:
+        embedding = (LocalE5(args.embedding, cache_queries=False)
+                     if args.memory_profile in (PRODUCT, configured.CONFIGURED) else index.encoder)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     native_root = Path(protocol["raw_logs"]).resolve()
     tokenizer = ToolTokenizer(args.tokenizer)
@@ -596,6 +624,7 @@ def run(args, selected, protocol):
             raise ValueError("Cannot resume a different progressive-search protocol")
         rows = {line["case"]: line for line in receipt["rows"]}
         assembly = receipt.get("candidate_assembly")
+        verify_search_auxiliary(shared_manifest, receipt)
         if len(rows) != len(receipt["rows"]) or list(rows) != protocol["groups"][:len(rows)]:
             raise ValueError("Invalid progressive-search receipt identities")
         for position, row in enumerate(rows.values()):
@@ -620,6 +649,10 @@ def run(args, selected, protocol):
     with (asyncio.Runner() as runtime,
           OpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=MODEL_RETRIES) as client,
           ExitStack() as cleanup):
+        if shared_manifest is not None:
+            auxiliary = AsyncExitStack()
+            cleanup.callback(lambda: runtime.run(auxiliary.aclose()))
+            embedding = runtime.run(auxiliary.enter_async_context(open_shared_auxiliary(shared_manifest)))
         host = None
         if selection:
             model_client = AsyncOpenAI(base_url=args.base_url, api_key=key, timeout=180, max_retries=0)
@@ -643,6 +676,8 @@ def run(args, selected, protocol):
             def run_arm(name):
                 nonlocal assembly
                 gateway.last_rejection = None
+                if shared_manifest is not None and name != baseline:
+                    embedding.audit.clear()
                 if host and gate:
                     host[2].audit.clear()
                 root = native_root / case / name
@@ -671,6 +706,8 @@ def run(args, selected, protocol):
                         result["http_status"] = status
                     if gateway.last_rejection is not None:
                         result["gateway_rejection"] = gateway.last_rejection
+                if shared_manifest is not None and name != baseline:
+                    result["auxiliary_audit"] = list(embedding.audit)
                 if candidate_plugin:
                     result["elapsed_seconds"] = monotonic() - started
                 if deliveries is not None:
@@ -711,6 +748,7 @@ def run(args, selected, protocol):
                 if (name != baseline and "correct" in arm
                         and [d["history_size"] for d in arm["deliveries"]] != list(range(group["questions"]))):
                     raise ValueError("Incomplete SDK search history")
+    verify_search_auxiliary(shared_manifest, {"protocol": protocol, "rows": rows.values()})
     valid, metrics = summarize(rows.values(), arms)
     checkpoint(jointly_valid=valid, official_metrics=metrics)
     print(json.dumps({"jointly_valid": valid, "official_metrics": metrics}))
@@ -728,6 +766,8 @@ def main():
     parser.add_argument("--generation-gate", type=Path, help="Use the shared model request limit")
     parser.add_argument("--duplicate-first-tool-omission", action="store_true",
                         help="Omit identical older tool results first on context overflow in a configured development run")
+    parser.add_argument("--shared-auxiliary", action="store_true",
+                        help="Use the frozen auxiliary manifest for candidate memory")
     parser.add_argument("--baseline", choices=BASELINES, default=ARMS[0])
     parser.add_argument("--memory-profile", choices=(*MEMORY_PROFILES, configured.CONFIGURED), default=MEMORY_PROFILES[0])
     parser.add_argument("--split", default="dev", choices=("dev", "holdout"))
@@ -746,13 +786,16 @@ def main():
     tiers.arguments(parser)
     configured.arguments(parser)
     args = parser.parse_args()
-    args.embedding_dir = args.embedding
+    args.embedding_dir = args.output.parent / "auxiliary" if args.shared_auxiliary else args.embedding
     selection = configured.request(args)
     if bool(selection) != (args.memory_profile == configured.CONFIGURED) or bool(args.screen) != bool(selection):
         parser.error("Configured search requires an explicit development tier and candidate assembly")
     if selection and (args.evidence_plugin or args.candidate_evidence_plugin or args.compare_from
                       or args.reuse_control or args.session_order):
         parser.error("Configured search requires a fresh native comparison")
+    if args.shared_auxiliary and (args.split != "dev" or not selection or not args.local_archive
+                                  or not args.generation_gate):
+        parser.error("Shared Search memory models require an archived configured development run and generation gate")
     if args.duplicate_first_tool_omission and (args.split != "dev" or not selection or not args.generation_gate):
         parser.error("Duplicate-first tool omission requires a fresh configured Search development comparison")
     if args.compare_from and (args.compare_from, args.evidence_plugin) not in WINDOW_ABLATIONS:
@@ -802,6 +845,8 @@ def main():
     }
     if args.generation_gate:
         protocol["generation_gate"] = GenerationGate(args.generation_gate).identity
+    if args.shared_auxiliary:
+        protocol["auxiliary_manifest"] = digest(args.embedding_dir / "manifest.json")
     if args.duplicate_first_tool_omission:
         protocol["tool_omission_policy"] = DUPLICATE_FIRST_TOOL_OMISSION
     if args.evidence_plugin:

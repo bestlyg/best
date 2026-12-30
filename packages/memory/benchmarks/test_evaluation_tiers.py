@@ -5294,6 +5294,41 @@ class EvaluationTierTests(unittest.TestCase):
             search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
                                            tool_omission_policy=policy)
 
+    def test_search_shared_auxiliary_verifies_only_candidate_memory_receipts(self):
+        from dataclasses import asdict
+        from hashlib import sha256
+
+        from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
+        from official_memoryarena_search import verify_search_auxiliary
+
+        spec = AuxiliaryModels.load(DEFAULT_PATH)
+        raw = json.dumps({"configuration": asdict(spec)}).encode()
+        digest = sha256(raw).hexdigest()
+        protocol = {"arms": ["bm25", "best-memory-hybrid"], "auxiliary_manifest": digest,
+                    "evaluation": {"config": {"host_embedding_sha256": digest}}}
+        baseline = {}
+        row = {"arms": {"bm25": baseline}}
+        document = {"protocol": protocol, "rows": [row]}
+        with TemporaryDirectory() as root:
+            manifest = Path(root) / "manifest.json"
+            manifest.write_bytes(raw)
+            verify_search_auxiliary(manifest, document)
+            candidate = {"correct": True, "steps": [{}, {}], "auxiliary_audit": []}
+            row["arms"]["best-memory-hybrid"] = candidate
+            with self.assertRaisesRegex(ValueError, "missing shared memory embedding receipts"):
+                verify_search_auxiliary(manifest, document)
+            receipt = {"role": "embedding", "requested_model": spec.embedding_model,
+                       "response_model": spec.embedding_response_model, "rows": 1}
+            candidate["auxiliary_audit"].append(receipt)
+            verify_search_auxiliary(manifest, document)
+            baseline["auxiliary_audit"] = [receipt]
+            with self.assertRaisesRegex(ValueError, "control cannot claim"):
+                verify_search_auxiliary(manifest, document)
+            baseline.clear()
+            manifest.write_bytes(raw + b"\n")
+            with self.assertRaisesRegex(ValueError, "different auxiliary manifests"):
+                verify_search_auxiliary(manifest, document)
+
     def test_search_top_k_preserves_ties_and_original_ordinals(self):
         import numpy as np
 

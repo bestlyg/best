@@ -370,7 +370,8 @@ def execute(panel, args, key, plan):
     if args.arena_background:
         cmd.append("--arena-background")
     if args.auxiliary_config:
-        cmd[cmd.index("--embedding-dir") + 1] = str(args.output / "auxiliary")
+        if panel != "search":
+            cmd[cmd.index("--embedding-dir") + 1] = str(args.output / "auxiliary")
         cmd.append("--shared-auxiliary")
     if args.generation_gate:
         cmd.extend(["--generation-gate", str(args.generation_gate)])
@@ -809,7 +810,7 @@ def main():
                             and candidate.active_freeze() is not None)
     if args.auxiliary_config and (
         (args.tier == "full" and not frozen_shopping_full) or not args.panels
-        or set(args.panels) - {"travel", "shopping", *INTERACTIVE, *DIALOGUE, *MAB}
+        or set(args.panels) - {"travel", "shopping", "search", *INTERACTIVE, *DIALOGUE, *MAB}
         or args.candidate_http or args.evidence_only or not args.local_archive or args.reuse_candidate_passages
         or not args.candidate_factory
     ):

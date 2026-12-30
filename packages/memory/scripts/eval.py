@@ -127,7 +127,7 @@ def prepare(root, panels, source, *, shared_auxiliary=False, need_published_arch
                 if not index.is_dir():
                     raise
     python = environment(root / "venv", PERSONA)
-    if not shared_auxiliary:
+    if not shared_auxiliary or "search" in panels:
         asset(root, "models/multilingual-e5-small", source)
     if "persona" in panels:
         cache = REPO / "results"
@@ -685,7 +685,7 @@ if args.factcon_agentmemory_runtime:
     from factcon_agentmemory import verify_artifacts
     verify_artifacts(args.factcon_agentmemory_runtime)
 if args.auxiliary_config:
-    if args.evidence_only or set(args.panels) - {*DIALOGUE, *MAB, 'travel', 'shopping', 'alfworld', 'db', 'os'}:
+    if args.evidence_only or set(args.panels) - {*DIALOGUE, *MAB, 'travel', 'shopping', 'search', 'alfworld', 'db', 'os'}:
         parser.error('Shared auxiliary preflight requires the supported online panels')
     AuxiliaryModels.load(args.auxiliary_config)
 else:
@@ -702,7 +702,7 @@ for panel in args.panels:
                                shared_auxiliary=bool(args.auxiliary_config),
                                archive_for_native_answers=args.archive_for_native_answers)
         optional = set()
-        if args.auxiliary_config:
+        if args.auxiliary_config and panel != 'search':
             optional.add(cmd[cmd.index('--embedding-dir') + 1])
         if panel in DIALOGUE:
             # 对话采样清单由原生入口从官方全量数据生成。
