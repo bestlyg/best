@@ -1267,6 +1267,12 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 `ts-longmemeval-aimemorybook-native-preflight.QYiBSUgp/verified.json` 的 SHA-256 为 `84c1b049bbd7fee19750fea301863ef19767b8b4a579a6f1707d6d96b2d479c2`，同目录 `plan.json` 为 `d484103e31c93819c9b131a22f8d03a5e882d5f687caa6d2401981f68804fc50`。配对控制器已核对 **3/3** 份 BestMemory 冻结候选归档、题序和两侧入模摘要，预检生成调用为 **0**。`ts-longmemeval-aimemorybook-native-pilot.xw9If7Wx/scoring/plan.json` 的 SHA-256 为 `61541e9e4621ffe66ffc6feafbca71e7b25809faba72cd94bc2ea4a82d13e367`，已进入双臂评分。BestMemory 使用 TypeScript `1437923` 的统一预设 `2.0.2` 及 **48,000 字符、160** 条候选上限。两侧共用 Qwen、冻结的原生提示和裁判协议及共享生成限流。先导分数按实际入模与独立复判结算，最终留出封存。
 
+同一发布包按冻结公开开发题序扩至 **120/120** 份独立历史，逐题验证 **5,679** 个会话与 **59,084** 条已写入消息。原生检索交付 **19,668** 条有原文与日期可核查的消息，单题留档历史最大 **58,000 字节**，原生检索 P50 **1.316 秒**。独立核验从冻结原始数据重建每次写入请求摘要、检索查询摘要和消息来源，逐条核对整批回执。检索和独立核验新增模型调用均为 **0**。
+
+首次扩测的核验脚本将第 **9** 题原生检索结果中一条消息里的 `U+2028` 误当作 JSON 记录边界，在前 **8** 份回执落盘后退出。只读复现确认原生分帧使用 LF，第 **9** 题检索原件的 **37** 个 JSON 分组均可解析。续跑按 LF 核验，原样复用前 **8** 份回执，重跑第 **9** 题得到与只读复现一致的原生正文摘要 `a58460395821e20c6b4625481facd53a2d97701a7100cdbf25dbb6cdfc767d37`。原生检索代码与实际正文均按原件校验。
+
+全量预取 `ts-longmemeval-aimemorybook-native-full120-v2.JkhYimQS/verified.json` SHA-256 为 `86dd1dcc5d2370e28d9c96940fb412d6a50d705bb2288aafa47da3dd59c730cb`，同目录计划为 `ad3eaee22b0bbddf12c8febee2b6077be41e0237bbc11f8dd678a3894c64db26`。独立复核 `ts-longmemeval-aimemorybook-native-full-audit.47EMlVoY/verified.json` 为 `1110b9cbd65fd1087385b11866aabdfb311cd521e9fc45b75c8fb54a2f030df2`。第 **4–8** 题的原生配对 `ts-longmemeval-aimemorybook-native-pair-04-08.6QqcCDYr` 按原题序排队，等待首三题的双臂复判。检索覆盖和评分覆盖分别登记。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
