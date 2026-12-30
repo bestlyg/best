@@ -1938,7 +1938,7 @@ options = { anchors = 16, links = 48, hops = 2, max_path_passages = 12 }
 dependencies = { path_scorer = "passage_scorer" }
 ```
 
-`passage_scorer` 为已有宿主 `PairScorer` 绑定。计算的是共享词派生的候选路径，来源准入、模型用途和版本仍由 SDK 校验。该功能为选配。
+`passage_scorer` 为已有宿主 `PairScorer` 绑定。Python 和 TypeScript SDK 使用同一配置。计算的是共享词派生的候选路径，来源准入、模型用途和版本仍由 SDK 校验。该功能为选配。
 
 在上例的 `options` 内加入 `path_score_max_chars = 768`，可让重排器共同读取从起点到当前句的原话。每个候选仍占一个评分项，路径长度含换行。超过该上限时按当前句打分，请按重排器的实际输入上限选择该值。缺省值 `0` 沿用单句评分。评分用的拼接正文不会进入记忆或替换入模的原文区间。
 

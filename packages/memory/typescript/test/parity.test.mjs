@@ -63,6 +63,84 @@ import {
   validateLayerContracts,
 } from "best-memory";
 
+test("linked passage path scores retain the earlier evidence within a shared passage budget", async () => {
+  const space = new SpaceRef("tenant", "history");
+  const notes = ["harbor cedar", "cedar violet", "violet atlantic", "harbor plum", "plum forest"];
+  const refs = notes.map((_, i) => new SourceRef(space, "inline", String(i), "1"));
+  const passages = new Map(refs.map((ref, i) => [
+    refKey(ref),
+    { ref, chunks: [{ startChar: 0, endChar: notes[i].length, text: notes[i] }] },
+  ]));
+  const scores = new Map([["violet atlantic", 5], ["plum forest", 4], ["harbor plum", 3]]);
+  const calls = [];
+  const scorer = {
+    async score(query, texts) {
+      calls.push(texts);
+      assert.equal(query, "harbor");
+      return texts.map((text) => text === "harbor plum\nplum forest" ? 8 : scores.get(text) ?? 0);
+    },
+  };
+  const options = { anchors: 2, links: 3, hops: 2, maxPathPassages: 3 };
+  const selected = async (filter) => [...(await filter.select("harbor", passages)).keys()];
+  const path = new LinkedPassageFilter(options, { pathScorer: scorer });
+  assert.deepEqual(await selected(path), refs.slice(0, 3).map(refKey));
+  assert.deepEqual(new Set(calls[0]), new Set(notes));
+
+  const registry = builtinRegistry().register(
+    { pluginId: "fixture.scorer", port: "scorer", validate: (value) => value },
+    () => scorer,
+  );
+  const runtime = await new PluginRuntime(registry, [
+    { name: "scorer", pluginId: "fixture.scorer" },
+    {
+      name: "path",
+      pluginId: "linked.passages",
+      options: { anchors: 2, links: 3, hops: 2, max_path_passages: 3, path_score_max_chars: 80 },
+      dependencies: { path_scorer: "scorer" },
+    },
+  ]).start();
+  try {
+    const filter = runtime.get("path", "passage_filter");
+    assert.deepEqual(await selected(filter), [refs[0], refs[3], refs[4]].map(refKey));
+    assert.ok(calls[1].includes("harbor cedar\ncedar violet\nviolet atlantic"));
+    assert.equal(calls[1].length, notes.length);
+
+    const access = new AccessContext("tenant", "user", [space], [space]);
+    const recallPipeline = new RecallPipeline({
+      retrievers: [{ async retrieve() {
+        return refs.map((ref) => ({ ref, score: 1, channel: "fixture" }));
+      } }],
+      passageFilters: [filter],
+    });
+    await using engine = await new MemoryEngine({ recallPipeline }).start();
+    await engine.observe(access, space, refs.map((ref, i) => ({ ref, text: notes[i], speaker: "user" })),
+      { waitFor: "indexed" });
+    const recall = (allowedRefs) => engine.recall(access, "harbor", 1024, { limit: 5, allowedRefs });
+    const sourceIds = (hits) => hits.map((item) => item.ref.sourceId).sort();
+    assert.deepEqual(sourceIds(await recall()), ["0", "3", "4"]);
+    assert.deepEqual(sourceIds(await recall(refs.filter((_, i) => i !== 3))), ["0", "1", "2"]);
+    await engine.observe(access, space, [{
+      ref: new SourceRef(space, "inline", "3", "2"), speaker: "user", withdrawn: true,
+    }], { waitFor: "indexed" });
+    assert.deepEqual(sourceIds(await recall()), ["0", "1", "2"]);
+  } finally {
+    await runtime.close();
+  }
+
+  const bounded = new LinkedPassageFilter({ ...options, pathScoreMaxChars: 12 }, { pathScorer: scorer });
+  assert.deepEqual(await selected(bounded), refs.slice(0, 3).map(refKey));
+  assert.deepEqual(new Set(calls.at(-1)), new Set(notes));
+
+  const callsBeforeFitting = calls.length;
+  const fits = new LinkedPassageFilter({ ...options, maxPathPassages: 5 }, { pathScorer: scorer });
+  assert.deepEqual(await selected(fits), refs.map(refKey));
+  assert.equal(calls.length, callsBeforeFitting);
+  assert.throws(() => new LinkedPassageFilter(options), /both a scorer and a passage budget/);
+  assert.throws(() => new LinkedPassageFilter({}, { pathScorer: scorer }), /both a scorer and a passage budget/);
+  const malformed = new LinkedPassageFilter(options, { pathScorer: { async score() { return [NaN]; } } });
+  await assert.rejects(() => selected(malformed), /Invalid path relevance scores/);
+});
+
 test("term windows preserve slice scoring and tie order across overlapping windows", () => {
   function sliceWindows(text, weights, { width, overlap, limit }) {
     const candidates = [];

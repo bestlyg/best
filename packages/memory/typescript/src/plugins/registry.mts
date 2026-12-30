@@ -1424,6 +1424,8 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             rrfK: opt<number>(cfg, "rrf_k", 60),
             diversifyAnchors: opt<boolean>(cfg, "diversify_anchors", false),
             diversifyLinkOrigins: opt<boolean>(cfg, "diversify_link_origins", false),
+            maxPathPassages: opt<number | undefined>(cfg, "max_path_passages", undefined),
+            pathScoreMaxChars: opt<number>(cfg, "path_score_max_chars", 0),
           },
           {
             anchorFilter: deps.anchor_filter as PassageFilter | undefined,

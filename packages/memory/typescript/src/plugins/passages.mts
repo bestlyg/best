@@ -19,6 +19,7 @@ import {
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
   SPAN_SEPARATOR,
+  codePointLength,
   inverseFrequencyQueryScores,
   jsonObjectFields,
   mergeTextSpans,
@@ -508,6 +509,7 @@ export interface LinkedPassageOptions {
   shortPassageChars?: number;
   shortContextMaxChars?: number;
   maxPathPassages?: number;
+  pathScoreMaxChars?: number;
 }
 
 export class LinkedPassageFilter implements PassageFilter {
@@ -519,6 +521,8 @@ export class LinkedPassageFilter implements PassageFilter {
   readonly diversifyLinks: boolean;
   readonly diversifyLinkOrigins: boolean;
   readonly features: PassageFeatures;
+  readonly maxPathPassages?: number;
+  readonly pathScoreMaxChars: number;
 
   constructor(
     options: LinkedPassageOptions = {},
@@ -536,6 +540,18 @@ export class LinkedPassageFilter implements PassageFilter {
     this.diversifyAnchors = options.diversifyAnchors ?? false;
     this.diversifyLinks = options.diversifyLinks ?? false;
     this.diversifyLinkOrigins = options.diversifyLinkOrigins ?? false;
+    this.maxPathPassages = options.maxPathPassages;
+    this.pathScoreMaxChars = options.pathScoreMaxChars ?? 0;
+    if ((deps.pathScorer !== undefined) !== (this.maxPathPassages !== undefined)) {
+      throw new RangeError("Path scoring requires both a scorer and a passage budget");
+    }
+    if (this.maxPathPassages !== undefined && positive(this.maxPathPassages) > this.anchors + this.links) {
+      throw new RangeError("Expected a path budget within the passage pool");
+    }
+    if (!Number.isSafeInteger(this.pathScoreMaxChars) || this.pathScoreMaxChars < 0 ||
+        (this.pathScoreMaxChars > 0 && this.maxPathPassages === undefined)) {
+      throw new RangeError("Expected a nonnegative path scoring text budget with a passage limit");
+    }
     this.features = deps.features ?? new TermFeatures();
     this.usesModel =
       deps.linkScorer !== undefined ||
@@ -668,16 +684,18 @@ export class LinkedPassageFilter implements PassageFilter {
           .slice(0, this.anchors)
           .map(([i]) => i);
 
-    const selected = new Set<number>(anchors);
+    let selected = new Set<number>(anchors);
     const seen = new Set(queryTerms);
     let frontier = new Map<number, number>(
       anchors.map((i) => [i, anchorScores.get(i) ?? 1]),
     );
     const origins = new Map<number, number>(anchors.map((i) => [i, i]));
+    const parents = new Map<number, number>();
+    const pathScorer = this.deps.pathScorer;
     let remainingLinks = this.links;
 
     for (let rounds = this.hops; rounds > 0 && remainingLinks > 0 && frontier.size; rounds--) {
-      const linkTerms = new Map<string, { weight: number; origin: number }>();
+      const linkTerms = new Map<string, { weight: number; origin: number; parent: number }>();
       for (const [idx, frontierScore] of frontier) {
         for (const t of units[idx].tokens) {
           if (seen.has(t)) continue;
@@ -685,7 +703,7 @@ export class LinkedPassageFilter implements PassageFilter {
           const w = frontierScore * (weights.get(t) ?? 0);
           const cur = linkTerms.get(t);
           if (!cur || w > cur.weight) {
-            linkTerms.set(t, { weight: w, origin: origins.get(idx) ?? idx });
+            linkTerms.set(t, { weight: w, origin: origins.get(idx) ?? idx, parent: idx });
           }
         }
       }
@@ -698,13 +716,18 @@ export class LinkedPassageFilter implements PassageFilter {
         let sum = 0;
         let bestW = -1;
         let bestOrig = i;
+        let bestParent = i;
         for (const t of u.tokens) {
           const info = linkTerms.get(t);
           if (info) {
             sum += info.weight;
-            if (info.weight > bestW) {
+            const earlierParent = this.diversifyLinkOrigins && info.origin !== bestOrig
+              ? info.origin < bestOrig
+              : info.parent < bestParent;
+            if (info.weight > bestW || (pathScorer && info.weight === bestW && earlierParent)) {
               bestW = info.weight;
               bestOrig = info.origin;
+              bestParent = info.parent;
             }
           }
         }
@@ -714,6 +737,7 @@ export class LinkedPassageFilter implements PassageFilter {
             (sum * (1 + (anchorScores.get(i) ?? 0))) / Math.sqrt(u.tokens.size),
           );
           candOrigin.set(i, bestOrig);
+          if (pathScorer) parents.set(i, bestParent);
         }
       });
       if (!related.size) break;
@@ -745,6 +769,10 @@ export class LinkedPassageFilter implements PassageFilter {
       remainingLinks -= picked.length;
     }
 
+    if (pathScorer && this.maxPathPassages !== undefined && selected.size > this.maxPathPassages) {
+      selected = await this.selectPaths(query, selected, parents, units, pathScorer, this.maxPathPassages);
+    }
+
     const out = new Map<string, TextSpan[]>();
     for (const i of [...selected].sort((a, b) => a - b)) {
       const u = units[i];
@@ -753,6 +781,44 @@ export class LinkedPassageFilter implements PassageFilter {
       out.set(u.key, list);
     }
     return out;
+  }
+
+  private async selectPaths(
+    query: string,
+    selected: ReadonlySet<number>,
+    parents: ReadonlyMap<number, number>,
+    units: readonly { text: string }[],
+    scorer: PairScorer,
+    limit: number,
+  ): Promise<Set<number>> {
+    const indices = [...selected];
+    const paths = indices.map((index) => {
+      const path = [index];
+      for (let parent = parents.get(index); parent !== undefined; parent = parents.get(parent)) {
+        path.push(parent);
+      }
+      return path.reverse();
+    });
+    const documents = paths.map((path, i) => {
+      if (this.pathScoreMaxChars && path.length > 1) {
+        const context = path.map((index) => units[index].text).join(NL);
+        if (codePointLength(context) <= this.pathScoreMaxChars) return context;
+      }
+      return units[indices[i]].text;
+    });
+    const scores = await scorer.score(query, documents);
+    if (scores.length !== indices.length || scores.some((score) => !Number.isFinite(score))) {
+      throw new Error("Invalid path relevance scores");
+    }
+    const rank = scores.map((score, i) => ({ score, i })).sort((a, b) => b.score - a.score);
+    const chosen = new Set<number>();
+    for (const { i } of rank) {
+      const additions = paths[i].filter((index) => !chosen.has(index));
+      if (chosen.size + additions.length > limit) continue;
+      for (const index of additions) chosen.add(index);
+      if (chosen.size === limit) break;
+    }
+    return chosen;
   }
 }
 
