@@ -873,7 +873,9 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 继续冻结原题序第 **16–20** 题，两种分组均使用同一 `274ff2e` 检出与有条件的 **4,096** token 摘要重试。试验保持原生提示、模型、检索协议、交付预算、评分和共享限流，按题序奇偶交替两个分组的先行顺序。控制器 `ts-infbench-characters-16-20.WsB5z6js` 已启动，等待第 **13–15** 题控制器终态以及后续各题原生检索。计划 SHA-256 为 `7fc8dfdf711485d7275f8d13a2c8d58ee981b18f0ed28efddce6e3b120fb704a`。
 
-第 **16** 题字符预算分组完成 **1/1** 对有效配对。TypeScript `274ff2e` 的 F1 为 **48.98%**，同批原生 MemOS OSS 为 **18.25%**，差 **+30.73** 个百分点。候选作答以 `length` 结束，归档正文与对照作答均通过官方 F1 复判。两种分组的离线输入核验逐字段一致，默认分组仍在形成。目录 `ts-infbench-characters-16-20.WsB5z6js/question-016/character_budget` 下，`independent-native.json` 的 SHA-256 为 `befed48cee0877b11eaff20025cc6875b8f62bf47a894e1cf6c3a9df811dd0a3`，原始 `infbench.json` 为 `f3c6938dba64645a567f8aa1e248682af5e79aa236aba81dae3b01103cad6434`，`verified-inputs.json` 为 `7728231becf0bfe39f81d9b61c3df17e952846920b8bb315e7fdb7d63f6eafa1`。
+第 **16** 题字符预算分组完成 **1/1** 对有效配对。TypeScript `274ff2e` 的 F1 为 **48.98%**，同批原生 MemOS OSS 为 **18.25%**，差 **+30.73** 个百分点。候选作答以 `length` 结束，归档正文与对照作答均通过官方 F1 复判。两种分组的离线输入核验逐字段一致。目录 `ts-infbench-characters-16-20.WsB5z6js/question-016/character_budget` 下，`independent-native.json` 的 SHA-256 为 `befed48cee0877b11eaff20025cc6875b8f62bf47a894e1cf6c3a9df811dd0a3`，原始 `infbench.json` 为 `f3c6938dba64645a567f8aa1e248682af5e79aa236aba81dae3b01103cad6434`，`verified-inputs.json` 为 `7728231becf0bfe39f81d9b61c3df17e952846920b8bb315e7fdb7d63f6eafa1`。
+
+第 **16** 题默认分组也完成 **1/1** 对有效配对。TypeScript `274ff2e` 的 F1 为 **19.83%**，同批原生 MemOS OSS 为 **19.35%**，相差 **+0.48** 个百分点。两臂以 `stop` 结束，归档作答各自通过官方判分复核。默认分组与字符预算分组分别完成 **138、18** 次摘要生成。两次配对复用同一检索回执，各自生成候选和原生对照的答案。控制器已开始第 **17** 题。目录 `ts-infbench-characters-16-20.WsB5z6js/question-016/default` 下，`independent-native.json` 的 SHA-256 为 `8ec3a750830711416e811f4b923e56c7a5dbb70a02a88a7dac6cbd36b3ecbbc0`，原始 `infbench.json` 为 `97b65bedab0f89de3a38e880e0f80d9aa69cc3236348d5ff961ed2df605b5f67`。
 
 同一字符预算配置 `274ff2e` 已按原 `2026-W53/dev-pool` 顺序启动完整 **100** 题原生配对。候选继续使用 **48,000** 字符交付预算、原生提示和有条件的 **4,096** token 摘要重试。同批 MemOS OSS 使用通过实际出站查询、存储和模型收件核验的原生检索回执。两臂沿用冻结模型、共享生成限流和官方 F1 判分。第 **1** 题通过零作答调用的输入预检，控制器已进入原生评分，逐题保留独立复判和检索排除原因。到达第 **16** 题时等待同窗口的分组消融结算，再继续全池题序。
 
@@ -1362,6 +1364,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 `ts-alfworld-unused-spare-after12.LkOtCc0O` 的 `verified.json` SHA-256 为 `a3947c8454f6a480e82098846bd036aa9c29d9d7addeb99caeee2f2809ad3109`，`alfworld-snapshot.json` 为 `1e9957089d932352728730ad31b6f4df8a2321c0ce8ac30c3eb05e44404386fd`，同题汇总 `summary.json` 为 `9b5e14ca2a7563547dc15bb6369f7c48638b364cc09c8e9fa763c1db8610910e`。
 
+剩余额度再分配候选 `7bcada8` 继续复判至 **15/20** 局。前 **12** 局原始回执及题序逐项一致，新增 **3** 局双方都通过。累计 **15/15** 对有效，TypeScript **13/15（86.67%）**、同批原生 SkillNudge + streamICL **14/15（93.33%）**（**−6.67** 个百分点，0 胜、14 平、1 负）。上轮剩余观察预算配置在同题上为 **12/15 对 14/15**。两个候选跨批比较为 2 胜、12 平、1 负，两个原生对照逐局同分。离线复判核对 **151** 份候选工具收件，新增模型调用为 **0**。
+
+`ts-alfworld-unused-spare-after15.uzxKAZOF` 的 `verified.json` SHA-256 为 `ddb04f9867243229d4810eda5fe8b8a78ac4136c658dbc24936a3fba71e8ec56`，`alfworld-snapshot.json` 为 `b533240574f5d9aae1f5859b1742afb37949cce47e89badf0b95451010d5e606`，`summary.json` 为 `2f1a76580ca8de200c87ccefd39c1ab36a48bdeef253653bfa25459675466e97`。
+
 #### ALFWorld 原生评估收官对账
 
 24 已启动收官对账，等待末步保留、剩余观察预算、剩余额度再分配三条 **20** 局队列及周期技能 **120** 局复验发布最终原生复判。控制器逐批核对实际题序、终态、原生评分行与不可变回执摘要。同题对比覆盖末步保留与原装配、两种观察预算实现，以及新旧 **120** 局周期技能装配。不同题序的成绩只按各自同批原生对照报告。对账复用已完成的原生作答和独立复判，模型调用为 **0**。
@@ -1561,6 +1567,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 与默认装配的 **132** 个四臂有效同题上，周期技能候选 **118/132**、默认候选 **119/132**（**−0.76** 个百分点，1 胜、129 平、2 负），两批的原生对照分别为 **117/132**、**120/132**。目录 `ts-osbench-windowed-skills-interim133.11jBYaE9` 的 `verified.json` SHA-256 为 `c1fc5307c2c781e4b07be1f94d7828045c26e1c1aaedcc4702e484496b06c551`，`os-snapshot.json` 为 `48d2e1bae59d9948c5c93e632deb56880c315fb29e2643646f58df981466956e`，同题比较 `paired-comparison.json` 为 `1eb168fc00d297f3dda30bead5a83a4cf3b0e318d741801db6dfa10ccda8deb3`。
 
+周期技能配置继续复判至 **137/150** 题。前 **133** 份回执逐条一致，新增 **4** 题全部有效，离线复放 **8** 条原生轨迹和 **42** 次动作，新增模型调用为 **0**。TypeScript **120/137（87.59%）**，同批原生 SkillNudge + streamICL **119/137（86.86%）**（**+0.73** 个百分点，4 胜、130 平、3 负）。在 **136** 个四臂有效同题上，周期技能候选 **119/136**、默认候选 **120/136**（**−0.74** 个百分点，1 胜、133 平、2 负），两批原生对照分别为 **118/136**、**121/136**。
+
+`ts-osbench-windowed-skills-interim137.mlUpaqaZ` 的 `verified.json` SHA-256 为 `901d9e29982f23e527b2d06c4055e5cf03ec6430bb9cacb9fed2ee63543786dd`，`os-snapshot.json` 为 `50a792d43f611ac9d57c2157bef6035917b9c4bd3cc0e9807c1c44e608d613d1`，`paired-comparison.json` 为 `1bf866e58c2d2ce8522501ef3b85a2fd6fd14cd427b2a16e80dc054324c1c16d`。
+
 #### OSBench 已复判负题的工具观察与最终选择
 
 从默认装配前 **94** 题的独立复判快照核对两道竞品独胜题。第 **35** 题的双方工具输出均包含文件字节数与实际磁盘占用。TypeScript 提交按字节换算的大小，原生对照提交磁盘占用并通过官方判分。第 **71** 题的双方均获得区分大小写和忽略大小写的日志计数。TypeScript 提交前者，原生对照提交后者并通过官方判分。两道题都能在候选最近的可见工具输出中找到判分接受的值。
@@ -1600,6 +1610,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 原文条数上限 **12** 的全量配对独立复判至 **50/150** 题。前 **37** 份回执逐条一致，新增 **13** 题均有效，重放 **26** 条轨迹和 **94** 次动作，模型调用为 **0**。**50/50** 对有效，TypeScript **47/50（94.00%）**、同批原生 SkillNudge + streamICL **48/50（96.00%）**（**−2.00** 个百分点，0 胜、49 平、1 负）。与同题默认批次比较，两批候选逐题同分，两批原生对照也逐题同分。用量复算仍为此前的 **37** 题前缀。
 
 `ts-osbench-source-limit-full-prefix50.DSdQ5nMS` 的 `verified.json` SHA-256 为 `d7dd8fa704a816a6c92587d31f47115c2d19bc60c8893dd3e1ebbd9c6cab28be`，同目录 `os-snapshot.json` 为 `5713c1c2fdfc3052a1883bb9be32cd9560389b00cfda944eacb165b4e999e973`，`paired-comparison.json` 为 `0c57cd5152fc4ceff32c8536a2731f8dafc3461110df72600c07ae5b5b875bd3`。
+
+同一全量批次已独立复判 **53/150** 题。前 **50** 份回执逐条一致，新增 **3** 题均有效，重放 **6** 条轨迹和 **23** 次动作，新增模型调用为 **0**。**53/53** 对共同有效，TypeScript `ecb9f19` **50/53（94.34%）**，同批原生 SkillNudge + streamICL **51/53（96.23%）**（**−1.89** 个百分点，0 胜、52 平、1 负）。对齐同题默认批次，两个候选和两个原生对照各自逐题同分。已启动后续固定节点 **75、100、125、150** 的离线复判，沿用原批次及独立回执。
+
+目录 `ts-osbench-source-limit-milestones.eXfESPbl` 的 `plan.json` SHA-256 为 `e755fa520570bcb46d97e4dc3e2f7de3b0f08127c6ce9dd4bf515e1e1cbad60c`。同目录 `milestone-053` 的 `verified.json` 为 `3b104b7e02f0f07ddd423240f7c3a12ce7ef0234c483c3131b0d3257de9363a7`，`os-snapshot.json` 为 `4e440022ab5e1130d9a4f6cbc6214ff49ae2d6c4da9716c87df90a60b8bf3a7c`，`paired-comparison.json` 为 `fa2c17489b206fc38162bdc7ec40f94e87f376a2495b2c1b1fb4db6f51401404`。
 
 #### 在样例替换后限制背景原文
 
