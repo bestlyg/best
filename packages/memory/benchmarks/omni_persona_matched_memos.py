@@ -521,6 +521,7 @@ async def run_batch(args, native, candidates):
     transition = None
     repository = Path(__file__).resolve().parents[1]
     gate = GenerationGate(args.generation_gate) if args.worker_pool else None
+    follow_gate = getattr(args, "follow_generation_gate", False)
     if args.verify or args.resume:
         saved = json.loads(plan_path.read_bytes())
         plan, tasks = batch_plan(native, candidates, len(saved["entries"]), saved.get("skip", 0))
@@ -564,7 +565,8 @@ async def run_batch(args, native, candidates):
             "auxiliary_config_sha256": omni.digest(args.auxiliary_config),
         }
         scheduler = {"policy_sha256": omni.digest(args.speed_policy), "slots": len(workers),
-                     "generation_gate": gate.identity} if workers else None
+                     "generation_gate": gate.identity,
+                     **({"follow_generation_gate": True} if follow_gate else {})} if workers else None
         if args.resume:
             recorded_runtime = json.loads(runtime_file.read_bytes())
             if transition is not None:
@@ -658,8 +660,8 @@ async def run_batch(args, native, candidates):
     if not args.verify:
         publish()
     if workers and pending:
-        admission = Admission(policy_file, gate, directory / "scheduling.jsonl")
-        await dispatch(workers, pending, gate, admission, execute)
+        admission = Admission(policy_file, gate, directory / "scheduling.jsonl", follow_gate=follow_gate)
+        await dispatch(workers, pending, gate, admission, execute, follow_gate=follow_gate)
     else:
         previous_error = None
         for item in pending:
@@ -772,6 +774,8 @@ def main():
     workers.add_argument("--worker-audit", type=Path)
     workers.add_argument("--worker-pool", type=Path)
     parser.add_argument("--generation-gate", type=Path)
+    parser.add_argument("--follow-generation-gate", action="store_true",
+                        help="Join an existing gate while managing only local worker concurrency")
     parser.add_argument("--speed-policy", type=Path, default=Path(__file__).with_name("speed_policy.toml"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--verify", action="store_true")
@@ -796,6 +800,8 @@ def main():
         parser.error("Resume reads the saved count and skip")
     if args.resume_evaluator_update and not args.resume:
         parser.error("Evaluator-only updates require --resume")
+    if args.follow_generation_gate and not args.worker_pool:
+        parser.error("Following an existing generation gate requires --worker-pool")
     if args.worker_pool and (args.verify or args.generation_gate is None or (not args.resume and args.count < 2)):
         parser.error("Adaptive pairing requires a multi-history run and shared generation gate")
     if args.reuse_advanced_from and (args.count != 1 or args.resume or args.prepare_only or args.answer_no_thinking):

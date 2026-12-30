@@ -190,6 +190,8 @@ def run_matched_memos(args, key):
                       "--generation-gate", args.generation_gate.expanduser().resolve()]
             if args.speed_policy:
                 worker += ["--speed-policy", args.speed_policy.expanduser().resolve()]
+            if args.follow_generation_gate:
+                worker.append("--follow-generation-gate")
         else:
             worker = ["--worker-audit", args.memos_audit_file.expanduser().resolve()]
             if args.memos_worker_url:
@@ -383,6 +385,7 @@ def main():
     parser.add_argument("--alfworld-baseline", choices=("stream_icl", "skill_nudge_stream_icl"),
                         help="ALFWorld 使用共享向量服务的原生 streamICL 对照")
     parser.add_argument("--speed-policy", type=Path, help="自定义分时调度 TOML")
+    parser.add_argument("--follow-generation-gate", action="store_true", help="跟随既有生成限流，仅管理本批 worker 并发")
     parser.add_argument("--memos-count", type=int, help="固定的开发配对数，默认单题接入核验")
     parser.add_argument("--memos-skip", type=int, default=0, help="排除已运行的冻结开发前缀题数")
     parser.add_argument("--memos-resume", action="store_true", help="核验此前回执并只运行待完成的历史")
@@ -451,7 +454,8 @@ def main():
     if args.memos_worker_pool:
         if args.generation_gate is None or args.memos_worker_url or (not args.memos_resume and (args.memos_count or 0) < 2):
             parser.error("Adaptive MemOS pairing requires a shared generation gate and a multi-history count")
-    elif args.speed_policy is not None or (args.memos_audit_file and args.generation_gate is not None):
+    elif (args.follow_generation_gate or args.speed_policy is not None
+          or (args.memos_audit_file and args.generation_gate is not None)):
         parser.error("MemOS scheduling options require --memos-worker-pool")
     if args.memos_audit_file or args.memos_worker_pool:
         if (args.remote or args.prepare_only or args.evidence_only or args.tier or args.reuse_from or native

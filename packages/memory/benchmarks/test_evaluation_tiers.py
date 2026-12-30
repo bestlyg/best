@@ -1208,6 +1208,27 @@ class AdaptiveGenerationTests(unittest.IsolatedAsyncioTestCase):
                 with self.assertRaises(QdrantNotReady):
                     await dispatch(workers[:1], [5], gate, admission, run)
 
+    async def test_worker_pool_follows_existing_gate_without_taking_control(self):
+        from fcntl import LOCK_EX, flock
+        from unittest.mock import AsyncMock
+
+        from adaptive_evaluation import Admission, Worker, dispatch
+        from generation_gate import GenerationGate
+
+        with TemporaryDirectory() as root:
+            root = Path(root)
+            gate = GenerationGate(root / "gate")
+            gate.set_limit(8)
+            policy = Path(__file__).with_name("speed_policy.toml")
+            worker = Worker("worker", root / "model.jsonl")
+            operation = AsyncMock(return_value=(True, None))
+            admission = Admission(policy, gate, root / "schedule.jsonl", follow_gate=True)
+            with (gate.directory / "controller.lock").open("a+b") as controller:
+                flock(controller, LOCK_EX)
+                await dispatch((worker,), (1, 2), gate, admission, operation, follow_gate=True)
+            self.assertEqual(operation.await_count, 2)
+            self.assertEqual((gate.directory / "limit").read_text(), "8\n")
+
     async def test_downgrade_waits_for_existing_slots_before_admitting_a_new_request(self):
         import asyncio
         from tempfile import TemporaryDirectory

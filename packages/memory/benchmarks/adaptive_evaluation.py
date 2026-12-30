@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import deque
+from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from fcntl import LOCK_EX, LOCK_NB, flock
@@ -38,12 +39,13 @@ def load_workers(path):
 class Admission:
     """将全局请求指标和主机采样交给统一的分时策略。"""
 
-    def __init__(self, policy_file, gate, log):
+    def __init__(self, policy_file, gate, log, *, follow_gate=False):
         from speed_policy import LinuxHost, SpeedPolicy
 
         self.host = LinuxHost()
         self.policy = SpeedPolicy.from_file(policy_file)
         self.gate, self.log = gate, log
+        self.follow_gate = follow_gate
         self.offset = gate.metrics.stat().st_size if gate.metrics.is_file() else 0
         self.last_at = monotonic()
         self.verified = 0
@@ -68,7 +70,7 @@ class Admission:
                                        elapsed=elapsed, p95_ms=p95, now=timestamp)
         self.last_at = now
         limit = self.gate.directory / "limit"
-        if not limit.exists() or int(limit.read_text()) != decision.llm_limit:
+        if not self.follow_gate and (not limit.exists() or int(limit.read_text()) != decision.llm_limit):
             self.gate.set_limit(decision.llm_limit)
         effective = decision.jobs if slots is None else min(slots, decision.jobs)
         with self.log.open("a", encoding="utf-8") as stream:
@@ -82,7 +84,7 @@ class Admission:
         return effective
 
 
-async def dispatch(workers, items, gate, admission, operation):
+async def dispatch(workers, items, gate, admission, operation, *, follow_gate=False):
     """只缩减后续准入，正在执行的完整历史继续到原生判分。"""
     pending = deque(items)
     idle = deque(workers)
@@ -97,12 +99,19 @@ async def dispatch(workers, items, gate, admission, operation):
                 return None
         return await operation(worker, item)
 
-    gate.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    with (gate.directory / "controller.lock").open("a+b") as controller:
-        try:
-            flock(controller, LOCK_EX | LOCK_NB)
-        except BlockingIOError as error:
-            raise ValueError("The generation gate already has an adaptive controller") from error
+    if follow_gate:
+        if int((gate.directory / "limit").read_text()) < 1:
+            raise ValueError("The existing generation gate requires a positive limit")
+        controller_lock = nullcontext()
+    else:
+        gate.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        controller_lock = (gate.directory / "controller.lock").open("a+b")
+    with controller_lock as controller:
+        if controller is not None:
+            try:
+                flock(controller, LOCK_EX | LOCK_NB)
+            except BlockingIOError as error:
+                raise ValueError("The generation gate already has an adaptive controller") from error
         slots = len(workers)
         jobs = admission.refresh(slots=slots)
         try:
