@@ -1984,6 +1984,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 第 **125/150** 题检查点已独立复判，前 **100** 题回执及审计摘要均与原件一致。新增重放 **50** 条原生双臂轨迹和 **188** 次动作。**125/125** 对共同有效，TypeScript `ecb9f19` 的原文上限 **12** 选配与同批原生 SkillNudge + streamICL 均为 **115/125（92.00%）**，差 **0.00** 个百分点（2 胜、121 平、2 负）。回执 `ts-osbench-source-limit-milestones.eXfESPbl/milestone-125/verified.json` SHA-256 为 `67cde09d105adeeacb8e036151cc4899742ab3b203a3d01990e0856e5435e0da`。
 
+原文上限 **12** 的全量配对已完成，**150/150** 对共同有效。TypeScript `ecb9f19` 成功率 **132/150（88.00%）**，同批原生 SkillNudge + streamICL **133/150（88.67%）**，差 **−0.67** 个百分点（2 胜、145 平、3 负）。前 **125** 题原始回执逐条一致，新增重放 **50** 条原生轨迹和 **195** 次动作，新增模型调用 **0**。另一轮默认装配在 **149/150** 对中与其原生对照各 **131/149**。对齐两轮共同有效的 **149** 题，原文上限与默认候选各 **131/149**（2 胜、145 平、2 负），两轮原生对照分别为 **132/149** 与 **131/149**。
+
+全量动作复判已写出原生回执，最终汇总器读取全量模式省略的胜平负字段时退出。独立补算按同一原始题序及经复判的逐题状态计算胜平负，并核对考题、原生对照、预算和辅助服务。目录 `ts-osbench-source-limit-milestones.eXfESPbl/milestone-150` 的 `verified.json` SHA-256 为 `ab1be5942366580982e60f459225beed6f5451608787e0a0f8636c419c8197a6`，原始快照 `os-snapshot.json` 为 `87b7ec4a0e95a61acc422d5997bfaacd28336b443630417e1e8dbf0c70e7788f`。独立比较 `ts-osbench-source-limit-full-comparison.cSN7aKQH/verified.json` 为 `7040c1e5218e421678cdcb07e6e502bf0a9e54a2554e3cc5386043860bbbd033`。
+
 #### 在样例替换后限制背景原文
 
 TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`，在完成样例替换后按原顺序限制普通原文，保留派生记忆、原子交付组与仅本次请求可用的证据。用实际位置重新核对渲染预算。新选项需显式启用。
