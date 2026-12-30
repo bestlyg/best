@@ -419,6 +419,14 @@ LongMemEval-S 逐历史完整原话计数为 **1 升、117 平、2 降**。该�
 
 24 以提交 `1437923` 生成 `2.0.2` 跨任务冻结清单，真实运行 TypeScript Node **24.11.0**，核验 `require_tool_result=true`、默认 **8** 个会话、**6** 条跟随证据及 **4,096** 字符会话上限，以及整次 **48,000** 字符、**160** 条候选预算。生成调用 **0**。实际装配摘要为 `5ad9e7a532b4ee6369e621067672ee703c41832aaa0a36d1754aa511f1bfe529`，设置摘要为 `0a4798bb2383bce708ecdf1a92cd1617e7d78a1a379583f6f299c5b65cb1e773`。冻结清单 `ts-qwen202-session-cohesion-preflight.ehSiZ6aL/candidate-freeze.json` SHA-256 为 `3d06811e0d7ac3b44288553dcced83abc84158754f0b2964d410405332d50914`。
 
+#### 2.0.2 统一预设的 EventQA 和 OSBench 原生复验
+
+EventQA 复验使用五份冻结公开开发历史共 **500** 题，TypeScript 候选从空状态形成。两臂重新按原生提示作答和判分，沿用同一模型、共享生成限流、**48,000** 字符和 **160** 条候选预算、关闭作答思考和 **40** 个作答 token。原生 MemOS OSS 检索复用已核验的冻结快照，SHA-256 为 `0880d7e7450fa0f31ec106d64a6adc97a401475c8d37e42916ee497f8b31ea24`。本次评分前逐题核验 **500/500** 份检索，排除 **0** 份，新增模型调用 **0**。
+
+首个启动器 `ts-eventqa-qwen202-native500.wXeWkKwb` 在解析预检参数时退出。该入口要求已有检索回执和专用 MemOS 工作者二选一。更正后用离线入口校验既有检索，在线入口已开始评分。续跑目录 `ts-eventqa-qwen202-native500-v2.kQ6s2UjN` 的 `plan.json` SHA-256 为 `2de65b7c7686ecbfdaf406296221ae7a693dbb7e10f951d8799bf369a9e109e7`，`preflight.json` 为 `ecacc3bde583201c128a3ab60fba9a2eeef2f747d14418dc711fb0324dc040d7`。评分完成后逐题离线复判。
+
+OSBench 使用同一 `2.0.2` 冻结预设、`2026-W53` 的完整公开开发题序 **150** 题和原生 SkillNudge + streamICL。预检核对原生运行器、适配器、工具镜像、环境、辅助模型和共享生成限流，新增模型调用 **0**。控制器等待三个已排队的 OSBench 批次完成，再从空状态运行双臂并重放动作评分。目录 `ts-osbench-qwen202-native150.GbkFwrXz` 的 `plan.json` SHA-256 为 `c039be2d077db8d80b474668a2f3bf8722e686380ed9fe7445f57fe76728aa5f`，`run.py` 为 `4323a6a5316e0153729f5966867ba0e818060f84b0f69dee4373934a84dba999`。两项均使用公开开发题单，统一预设、旧版及实验选配按各自冻结配置结算。独立留出继续封存。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
@@ -1107,6 +1115,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 组 **222** 对照续跑的候选网关收件逐字一致。原生 Hy-Memory 对同一请求先后两次返回空 `length`，该组最终 **0/7** 对有效。续跑分片 `travel.json` 的 SHA-256 为 `c22df668024994f9f89eab675965aa63f7859fb286ceb4b71ff097e1afb384e7`，原生对照网关日志为 `562b32715f645b48d86d3ea78f4c22dc47a4dc5f9bae839bd3c4582f5dfda97a`。
 
+五组补跑已结束。终态冻结了五组共八次原生尝试的回执，**0/5** 组、**0/37** 位旅行者形成共同有效配对。组 **176** 的原生首轮退出码为 **1**，回执 SHA-256 为 `ffbfa45a675585bd70615d89b064867b5def8bd2ed212b0c71c0428113bbbe98`。整批 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/summary.json` SHA-256 为 `26de7b1386e096a7112344933d5820810df4d47859be6f9fadcd9ebc8503f9f0`。同一冻结开发题单按组去重后的有效分母仍为 **7/20** 组、**52/145** 位旅行者。独立的两臂关闭 Agent 思考试验已进入执行。
+
 #### Travel 两臂关闭 Agent 思考的完整开发试验
 
 关闭思考的对照试验已在隔离目录完成预检，覆盖公开开发题单 `2026-W52` 的全部 **20** 组、**145** 位旅行者，以原生 Hy-Memory 配对。候选沿用冻结装配及引擎，执行器沿用已核验的候选检查点修复版本。两臂从空状态运行，使用原生提示、同一工具和共享限流，Agent 输出上限 **32,768** token、Agent 时限 **900** 秒、记忆时限 **1,800** 秒。协议逐组核对题单、模型、环境、原生对照和原评分器。此试验单独结算，原思考开启批次保留自己的有效分母。
@@ -1747,6 +1757,8 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 目录 `ts-osbench-source-limit-milestones.eXfESPbl` 的 `plan.json` SHA-256 为 `e755fa520570bcb46d97e4dc3e2f7de3b0f08127c6ce9dd4bf515e1e1cbad60c`。同目录 `milestone-053` 的 `verified.json` 为 `3b104b7e02f0f07ddd423240f7c3a12ce7ef0234c483c3131b0d3257de9363a7`，`os-snapshot.json` 为 `4e440022ab5e1130d9a4f6cbc6214ff49ae2d6c4da9716c87df90a60b8bf3a7c`，`paired-comparison.json` 为 `fa2c17489b206fc38162bdc7ec40f94e87f376a2495b2c1b1fb4db6f51401404`。
 
+第 **75/150** 题固定节点已复判。沿用前 **53** 题的核验结果，重放新增 **44** 条双臂轨迹和 **161** 次动作。**75/75** 对有效，TypeScript `ecb9f19` 的原文上限实验与同批原生 SkillNudge + streamICL 均为 **69/75（92.00%）**，差 **0.00** 个百分点（1 胜、73 平、1 负）。同目录 `milestone-075/verified.json` SHA-256 为 `375981382b8fcdd4aaca4fc85e005e859527c7c0b1a5d4efd08f4f1461c56ad2`，冻结输入 SHA-256 为 `07c23ce044ec721a2b4ffa1502ea4b26bd8389acfcae87866e4a6d8e670100e9`。
+
 #### 在样例替换后限制背景原文
 
 TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`，在完成样例替换后按原顺序限制普通原文，保留派生记忆、原子交付组与仅本次请求可用的证据。用实际位置重新核对渲染预算。新选项需显式启用。
@@ -2245,6 +2257,8 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 独立串行接续已冻结第 **62–120** 题。使用同一 `950d17e` TypeScript 候选、宿主桥接、冻结题序、原生 MemOS OSS 检索和 `50091ca` 评分入口。控制器重新核对标准尾段的 **12** 份检索及其独立预检摘要。第 **62** 题实际 SDK 接收 **454** 条来源，抽读首、中、尾三条逐字一致，原协议、装配和历史摘要一致，模型调用为 **0**。控制器等待第 **61** 题的独立归档到达终态，再处理原队列尚未认领的历史。独立完成的历史逐题核验候选入模、原生双臂作答及判分。原队列及现有评分继续运行。
 
 接续目录 `ts-longmemeval-frozen-isolated-tail.719sjTHi/plan.json` SHA-256 为 `eb8c9237f183a5d096cb402a86eb2bfb640e0532dcc2f286877b525740500e6e`，控制器 `run.py` 为 `2ba36046761d4ba25e2ad7eecfe3f7cd7f5e016eeec59980d4f44b694fbcb6ed`，第 **62** 题预检 `preflight-062/preflight.json` 为 `a32e1eee2bf6c1fb4a980575400ae7d707150286334e3b1f0c8ced2741deebf8`。
+
+第 **62** 题已闭合候选归档，并完成 **1/1** 对共同有效的双臂原生复判。TypeScript `950d17e` 答对，原生 MemOS OSS 答错。已核对两题标识独立、冻结题序、数据集、共享限流及两份原生评分原件摘要。该段累计 **2/60** 对有效，TypeScript **2/2（100%）**、原生 MemOS OSS **0/2（0%）**，差 **+100.00** 个百分点。接续控制器已开始第 **63** 题的形成。`position-062/archive-verification.json` 的 SHA-256 为 `5693153e3be5f8211a2c85fe1cc083b0cd0cf74a93ebbbea27ddec502a5a23bf`，`position-062/scoring/verification.json` 为 `2229282b3fe4f583004dc038e0235c813a7cb3c8860f3ef34e22c70206a649a3`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
