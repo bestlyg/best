@@ -1392,7 +1392,9 @@ Search 评估器提供 `--duplicate-first-tool-omission`。触及既定输入预
 
 复放目录 `ts-search-duplicate-tool-transport-replay-v2.ThdhYKlN` 的 `verified.json` SHA-256 为 `ca4ac9244caa2d9ce446d8a90e4bd7f833ae8b9349e056b400b4284d4098828a`，同目录 `replay.py` 为 `904fa653ecf5f178bfc22797e65b52d57d6ca25c039f50e5ac2623cd2521958b`。首次复放 `ts-search-duplicate-tool-transport-replay.LpS68j3U` 因存档工具对象的文本序列化与运行时表示不同而中止，原失败日志已保留。新回执记录裁剪策略，完整侧和原生答案过长的步骤均可独立重建省略位置和输入计数。离线评估回归通过 **172** 项测试及 **27** 个子测试。
 
-原生开发对照采用已登记抽样器的 `2027-W07/quick`，冻结完整开发组 **487**。回移植 `fd7cfa4` 在原 `0e01829` 提交上只修改 Search 评估器和回归用例。先用原省略顺序，再用重复优先顺序，每轮从空状态运行相同的 TypeScript SDK 与原生 BM25。使用相同题序、原生提示、模型、裁判、索引和共享生成限流。零模型调用预检运行原生 CLI 的协议装配，核对候选配置、分词器和题序，并确认两种裁剪方式有各自的原生对照指纹。前序 `W06` 结算后已启动原顺序评分。首个等待进程在作答前退出，留下原计划。新计划 `ts-search-duplicate-tool-W07-v2.zJTJSK53/plan.json` 的 SHA-256 为 `6ce5c9efd2795dcc044636ae0659602e1cadb7b442b2f142925e0b2ac66f33b2`，同目录 `launch.py` 为 `1237b5d63b776fec358c37bc8737d396d5e1ec12573fc14d0bb4e2dddb439321`。两种方式的原生分数待独立复判。
+原生开发对照采用已登记抽样器的 `2027-W07/quick`，冻结完整开发组 **487**。回移植 `fd7cfa4` 在原 `0e01829` 提交上只修改 Search 评估器和回归用例。先用原省略顺序，再用重复优先顺序，每轮从空状态运行相同的 TypeScript SDK 与原生 BM25。使用相同题序、原生提示、模型、裁判、索引和共享生成限流。零模型调用预检运行原生 CLI 的协议装配，核对候选配置、分词器和题序，并确认两种裁剪方式有各自的原生对照指纹。前序 `W06` 结算后已启动原顺序评分。首个等待进程在作答前退出，留下原计划。新计划 `ts-search-duplicate-tool-W07-v2.zJTJSK53/plan.json` 的 SHA-256 为 `6ce5c9efd2795dcc044636ae0659602e1cadb7b442b2f142925e0b2ac66f33b2`，同目录 `launch.py` 为 `1237b5d63b776fec358c37bc8737d396d5e1ec12573fc14d0bb4e2dddb439321`。两种方式均已独立复判。组 **487** 原顺序 **1/1** 对有效，候选 **PS 6.25%、SR 100.00%**，同批原生 BM25 **PS、SR 均为 0.00%**。重复优先顺序 **0/1** 对有效，原生 BM25 第 **14** 步没有文本作答，原生答案回退为 **4,133,087** token，超过裁判容量。复判 `ts-search-duplicate-tool-W07-v2.zJTJSK53/independent-regrade.json` SHA-256 为 `04b13bce04c60d3b1155d559c030a9805378e8a8ce14575d58454e11768c7a80`，新增模型调用 **0**。
+
+重复优先顺序的原生 BM25 已在隔离目录按原题序、提示、分词器、依赖、模型和裁判补跑。前两次预检分别发现归档结构表示与解释器环境差异，均在评分前退出。续跑改用原 Search Python 环境并核对序列化后的协议，保留候选有效回执并复用原生续跑入口。计划 `ts-search-duplicate-W07-bm25-recovery-v3.GR143Rho/plan.json` SHA-256 为 `de6f08d43b66104c3a9bc8ce7a4630160eea012730b9e7e29476ded81764271f`。同组补跑分数待独立复判。
 
 #### 复用同一子题的精确输入计数
 
