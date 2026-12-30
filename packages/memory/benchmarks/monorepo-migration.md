@@ -2983,6 +2983,10 @@ LoCoMo 第四份公开开发历史 `conv-48` 的首 **20/191** 题已独立复�
 
 `ts-locomo-fourth-milestones.bNCTDyHf/milestone-191/memos-verified.json` SHA-256 为 `94917b0cd15337730f87426ffa90a963dedafaeee33e100333656a685ca1ee2e`，同目录 `aggregate.json` 为 `74f9368855d952c49ef209d1312f17a51582815f19795319b53971f207ea5cde`。其余四份历史保持原冻结题序。
 
+第五份历史 `conv-42` 的前 **120/199** 题已按原生评分器 `4756c8a` 独立复判。**101/120** 对共同有效、**19** 对无效。TypeScript `950d17e` **88/101（87.13%）**，同批原生 MemOS OSS **79/101（78.22%）**，差 **+8.91** 个百分点（17 胜、76 平、8 负）。复核冻结候选、原生检索及题序，核验 **219** 份原生作答交互和 **515** 份已核验模型响应，新增调用 **0**。
+
+前五份历史累计独立复判 **764/843** 题。**656** 对共同有效、**108** 对无效，双方 **570/656（86.89%）对 502/656（76.52%）**，差 **+10.37** 个百分点（103 胜、518 平、35 负）。沿用前四份独立回执和最新第五段复算，全部 **764** 道已尝试题的差值界限为 **+4.71** 至 **+20.29** 个百分点。目录 `ts-locomo-fifth-native-prefix120.4W6lnFjj` 的 `memos-verified.json` SHA-256 为 `010f2a83efb3257fe5e3ae06099981f327b0303999c443f75be2adaed8de82a4`，`aggregate.json` 为 `c4a1e9e2d3ca9cc81da313fa4dc2ee09c94db38b7a807b6dbdbe7377812b6853`，`memos-native.json` 为 `6b35114f6a9931464e0ac1fcc2c78cd6930562b1944b82b26472a5ddd8337fbb`。
+
 LoCoMo 其余五份冻结历史 `conv-48`、`conv-42`、`conv-47`、`conv-50`、`conv-49` 的 **854/854** 对通过原评分入口 `4756c8a` 的严格预检，检索排除 **0** 对。预检逐段核对冻结候选归档、同环境原生 MemOS OSS 实际出站查询、存储和模型收件及交付正文摘要。每段就绪题数依次为 **191、199、150、158、156**。原在线队列继续按冻结顺序运行，预检零新增模型调用。回执 `ts-locomo-native-tail-preflight.PQl7b1XP/verified.json` 的 SHA-256 为 `82558bbb73f36318ecc524fa18e2fe26a51cb7ca82eed2154c2bd2b5f5a76eb2`，同目录 `preflight.py` 为 `39548617ff0daa04ecb32a05af64d1198c0b9d229142749a565c23fc63c721f2`。
 
 Counterparts Conan 同批配对复判至 **269/330** 题，前 **258** 对原始回执逐条一致，累计核验 **531** 份原生作答收件。**260** 对共同有效，**9** 对无效。TypeScript **226/260（86.92%）**，同批原生 Counterparts Conan **216/260（83.08%）**，按未舍入分数相差 **+3.85** 个百分点（21 胜、228 平、11 负）。复核 `ts-locomo-conan-contiguous-audit.4YwuI3a1/counterparts-verified.json` 的 SHA-256 为 `2612b0f60a0d5380ce4a55a3e88a93cf74fda64a710904573b775bb7623cc31a`。
