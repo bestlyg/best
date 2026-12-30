@@ -5246,6 +5246,12 @@ class EvaluationTierTests(unittest.TestCase):
         with patch.object(search, "AGENT_INPUT_BUDGET", budget):
             legacy, previous = search.bound_agent_context(original, tools, tokenizer)
             changed, measured = search.bound_agent_context(original, tools, tokenizer, tool_omission_policy=policy)
+            count_tokens = search.ContextTokenCounter(tokenizer)
+            for _ in range(2):
+                self.assertEqual(search.bound_agent_context(original, tools, tokenizer, count_tokens=count_tokens),
+                                 (legacy, previous))
+                self.assertEqual(search.bound_agent_context(original, tools, tokenizer, tool_omission_policy=policy,
+                                                            count_tokens=count_tokens), (changed, measured))
             self.assertEqual(previous["omitted_tool_indices"], [2])
             self.assertEqual(measured["omitted_tool_indices"], [4])
             self.assertEqual(legacy[2]["content"], search.OMITTED_TOOL_RESULT)
@@ -5266,6 +5272,27 @@ class EvaluationTierTests(unittest.TestCase):
             self.assertEqual(changed[6], original[6])
             search.verify_search_transport(calls, [{**measured, **metadata}], budget, tokenizer=tokenizer,
                                            tool_omission_policy=policy)
+
+    def test_search_context_token_counts_use_bounded_exact_serializations(self):
+        from types import SimpleNamespace
+
+        from official_memoryarena_search import ContextTokenCounter
+
+        calls = []
+
+        def encode(text, *, add_special_tokens):
+            self.assertFalse(add_special_tokens)
+            calls.append(text)
+            return range(len(text.encode("utf-8")))
+
+        counter = ContextTokenCounter(SimpleNamespace(encode=encode), max_entries=2, max_chars=5)
+        self.assertEqual([counter(text) for text in ("甲乙", "礼", "甲乙", "a", "礼")], [6, 3, 6, 1, 3])
+        self.assertEqual(calls, ["甲乙", "礼", "a", "礼"])
+        self.assertEqual([counter(text) for text in ("abcdef", "abcdef", "礼", "bcde", "z", "礼")], [6, 6, 3, 4, 1, 3])
+        self.assertEqual(calls[-5:], ["abcdef", "abcdef", "bcde", "z", "礼"])
+        counter.clear()
+        self.assertEqual(counter("礼"), 3)
+        self.assertEqual(calls[-2:], ["礼", "礼"])
 
     def test_search_transport_restores_native_logged_tool_objects(self):
         from openai.types.chat import ChatCompletion

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+from collections import OrderedDict
 from contextlib import ExitStack, contextmanager, redirect_stdout, nullcontext
 import getpass
 from hashlib import sha256
@@ -109,6 +110,40 @@ class ToolTokenizer:
         return self.tokenizer.decode(ids, skip_special_tokens=skip_special_tokens)
 
 
+class ContextTokenCounter:
+    """Cache exact serialized input counts within a native query."""
+
+    def __init__(self, tokenizer, *, max_entries=256, max_chars=2_000_000):
+        if max_entries < 1 or max_chars < 1:
+            raise ValueError("Context token count cache bounds must be positive")
+        self.tokenizer = tokenizer
+        self.max_entries = max_entries
+        self.max_chars = max_chars
+        self.counts = OrderedDict()
+        self.cached_chars = 0
+
+    def clear(self):
+        self.counts.clear()
+        self.cached_chars = 0
+
+    def __call__(self, text):
+        cached = self.counts.pop(text, None)
+        if cached is not None:
+            self.counts[text] = cached
+            return cached
+
+        count = len(self.tokenizer.encode(text, add_special_tokens=False))
+        chars = len(text)
+        if chars > self.max_chars:
+            return count
+        while len(self.counts) >= self.max_entries or self.cached_chars + chars > self.max_chars:
+            oldest, _ = self.counts.popitem(last=False)
+            self.cached_chars -= len(oldest)
+        self.counts[text] = count
+        self.cached_chars += chars
+        return count
+
+
 class SearchToolIndex:
     """桥接原生同步搜索工具和两臂共享的异步本地索引。"""
 
@@ -124,11 +159,13 @@ class SearchToolIndex:
         return self.runtime.run(self.index.search(query, k))
 
 
-def bound_agent_context(messages, tools, tokenizer, *, tool_omission_policy=None):
+def bound_agent_context(messages, tools, tokenizer, *, tool_omission_policy=None, count_tokens=None):
     """给整轮对话分配输入预算，优先保留最近的工具调用及其完整响应。"""
     def size(value):
         encoded = json.dumps(value, ensure_ascii=False, separators=(",", ":"),
                              default=lambda item: item.model_dump(exclude_none=True))
+        if count_tokens is not None:
+            return count_tokens(encoded)
         return len(tokenizer.encode(encoded, add_special_tokens=False))
 
     # 计入工具定义、调用参数和消息包装。与模型的上下文上限之间另留输出和渲染余量。
@@ -171,6 +208,7 @@ class Gateway:
     def __init__(self, client, tokenizer, generation_gate=None, *, tool_omission_policy=None):
         self.client = client
         self.tokenizer = tokenizer
+        self.count_context_tokens = ContextTokenCounter(tokenizer)
         self.generation_gate = generation_gate
         self.tool_omission_policy = tool_omission_policy
         self.judge_outputs = []
@@ -211,7 +249,7 @@ class Gateway:
     def agent(self, *, max_completion_tokens, **request):
         request["messages"], input_record = bound_agent_context(
             request["messages"], request["tools"], self.tokenizer,
-            tool_omission_policy=self.tool_omission_policy,
+            tool_omission_policy=self.tool_omission_policy, count_tokens=self.count_context_tokens,
         )
         response = self.complete("agent", **request, max_tokens=max_completion_tokens)
         if response.model != request["model"] or not response.choices:
@@ -323,6 +361,7 @@ def evaluate_arm(native, gateway, handler, memory, root, group, sequence, truth,
                                       tool_handler=handler, query_template="QUERY_TEMPLATE_NO_GET_DOCUMENT",
                                       temperature=0)
         gateway.agent_inputs.clear()
+        gateway.count_context_tokens.clear()
         response, trace, usage, tools = agent.run_conversation_with_tools(
             gateway, request, handler, max_iterations
         )
