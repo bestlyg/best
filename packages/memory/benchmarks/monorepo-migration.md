@@ -455,6 +455,10 @@ EventQA 复验使用五份冻结公开开发历史共 **500** 题，TypeScript �
 
 复判 `ts-eventqa-qwen202-offline-prefix475-v2.QQWD8pWp/verified.json` SHA-256 为 `db931be95284af0aa8a589c703d15e3c971a7def5caf7ec2cd833d6723218db1`，同目录原始快照 `eventqa-full.json` 为 `401af2da58a047b08124a8867866be92d471dd4e3845c52cd112cfa44c261377`。
 
+冻结公开开发题单 **500/500** 题已独立复判，**500/500** 对共同有效。TypeScript `1437923` 和同批原生 MemOS OSS 的 SubEM 均为 **415/500（83.00%）**，差 **0.00** 个百分点（47 胜、406 平、47 负）。第五份历史合计 **81/100 对 83/100**，最后新增 **25** 题为 **18/25 对 23/25**（差 **−20.00** 个百分点）。前 **475** 题快照、作答归档摘要及逐题判分保持一致。两臂 **1,000** 份实际请求逐字匹配原生模板，复算 **1,000** 项原生判分，新增模型调用 **0**。
+
+全量复判 `ts-eventqa-qwen202-offline-full500.CjJQI2FE/verified.json` SHA-256 为 `6882d92fbeb848ad367f79f1b4389d4ba10ce2b269c6bd6ab5589f5a3a22456d`，同目录原始快照 `eventqa-full.json` 为 `2c029d0e970a6712e17b96ede859bdc6a73a24b580b392381aba416c312fab40`。
+
 MemoryAgentBench 常规归档复判现会用原生召回正文和官方模板逐字核对 MemOS OSS 的实际作答请求。24 复放上述 EventQA 的 **100** 对和 ReDial 的 **25** 对，核验 **125** 份 MemOS OSS 原始请求并复算两臂共 **250** 项原生判分，新增模型调用为 **0**。回执 `ts-mab-memos-native-request-check.r9PaPjTY/audit.json` SHA-256 为 `273a52265094807f96246ac53be37fb228c61b1560a4fa3d5045871ff4880763`。
 
 OSBench 使用同一 `2.0.2` 冻结预设、`2026-W53` 的完整公开开发题序 **150** 题和原生 SkillNudge + streamICL。预检核对原生运行器、适配器、工具镜像、环境、辅助模型和共享生成限流，新增模型调用 **0**。控制器等待三个已排队的 OSBench 批次完成，再从空状态运行双臂并重放动作评分。目录 `ts-osbench-qwen202-native150.GbkFwrXz` 的 `plan.json` SHA-256 为 `c039be2d077db8d80b474668a2f3bf8722e686380ed9fe7445f57fe76728aa5f`，`run.py` 为 `4323a6a5316e0153729f5966867ba0e818060f84b0f69dee4373934a84dba999`。两项均使用公开开发题单，统一预设、旧版及实验选配按各自冻结配置结算。独立留出继续封存。

@@ -632,3 +632,7 @@ ReDial 交付字符中位数为 **851.5→47,886**。EventQA 和 FactCon 的 **2
 复判扩展到前 **25/200** 题，**25/25** 对共同有效。沿用 `56451f3` 选配，双方 Recall@5 均为 **10.00%**（差 **0.00** 个百分点，1 胜、23 平、1 负）。候选 **25/25** 份正文逐字复现历史章节版。两臂 **50** 份实际请求逐字匹配原生模板，**50** 项原生判分已复算，新增模型调用 **0**。前 **10** 题的快照和作答归档摘要逐项一致。
 
 `ts-redial-source-fallback-native-prefixes.s3NtFKQ4/verified-025.json` 的 SHA-256 为 `480b51208d270386328dccd31b1d6ee7e87b04e5d72859aebf574cbf73c7ed09`，同目录 `snapshot-025.json` 为 `113a43a88fc606ee022b7fc986d90841bb4916ac817b3be10044a87e9257e4d5`。
+
+复判扩展到前 **50/200** 题，**50/50** 对共同有效。TypeScript `56451f3` 章节选配与同批原生 MemOS OSS 的 Recall@5 均为 **10.00%**（差 **0.00** 个百分点，1 胜、48 平、1 负）。新增 **25** 题逐题同分，前 **25** 题快照和作答归档摘要逐项一致。候选 **50/50** 份正文逐字复现历史章节版。两臂 **100** 份实际原生请求逐字匹配，**100** 项原生判分已复算，新增模型调用 **0**。
+
+`ts-redial-source-fallback-native-prefixes.s3NtFKQ4/verified-050.json` 的 SHA-256 为 `5fc71322608a77f773badcb1f01f7b460fa2573eeda879efaf40a21e4bea107c`，同目录 `snapshot-050.json` 为 `77e77f6b11e2e4c21bbec1518a3fdb3a60ad8fa1028a8aaa24badd867dcdebb1`。
