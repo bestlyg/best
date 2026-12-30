@@ -125,6 +125,7 @@ export async function recall(
       attributes: options.attributes,
     });
     const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
+    const supplementAnchors = new Map<string, ReadonlySet<string>>();
     let activeRefs: readonly Ref[] | undefined;
     let prepared:
       | { path: PreparedFactPath; fallback: () => Promise<Evidence[]> }
@@ -144,6 +145,25 @@ export async function recall(
         get activeRefs() {
           if (options.historical) return;
           return activeRefs ??= engine.store.candidates(scope, options.allowedRefs);
+        },
+        supplement: {
+          async eligible(items) {
+            const complete = items.map((item) => resolvedCache.get(refKey(item.ref))?.evidence ?? item);
+            const approved = await checkEligibility(engine, scope, query, complete);
+            return new Set(approved.map((item) => refKey(item.ref)));
+          },
+          canUseModel(item) {
+            return !item.requestOnly && engine.sources.allowsModel(item.sources);
+          },
+          checkpoint() {
+            const sequences = scope.readSpaces.map((space) => engine.store.seq(space));
+            return () => scope.readSpaces.every(
+              (space, index) => sequences[index] === engine.store.seq(space),
+            );
+          },
+          record(ref, anchors) {
+            supplementAnchors.set(refKey(ref), anchors);
+          },
         },
         readFactPath: options.layers && !options.layers.includes("fact")
           ? undefined
@@ -201,12 +221,19 @@ export async function recall(
       delivered = await prepared.fallback();
     }
     const filtered = await checkEligibility(engine, scope, query, delivered);
-    const visible = filtered.filter((e) => {
+    let visible = filtered.filter((e) => {
       const resolved = resolvedCache.get(refKey(e.ref));
       return resolved
         ? engine.reader.valid(resolved, options.historical)
         : !engine.store.current(e.ref);
     });
+    if (supplementAnchors.size) {
+      const visibleRefs = new Set(visible.map((item) => refKey(item.ref)));
+      visible = visible.filter((item) => {
+        const anchors = supplementAnchors.get(refKey(item.ref));
+        return !anchors || [...anchors].some((anchor) => visibleRefs.has(anchor));
+      });
+    }
     if (options.spanOffsets !== "codePoint") return visible;
     return visible.map((item) => {
       if (!item.spans?.length) return item;

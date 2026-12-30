@@ -16,6 +16,7 @@ import {
   isSource,
   positive,
   refKey,
+  spaceKey,
   unique,
 } from "../models.mjs";
 import {
@@ -1680,7 +1681,7 @@ export class AdjacentSourceExpander implements EvidenceExpander {
     const anchors = evidence
       .filter((e) => isSource(e.ref))
       .slice(0, this.options.maxAnchors ?? 8);
-    const ranges: SourcePositionRange[] = [];
+    const ranges: (SourcePositionRange & { anchor: SourceRef })[] = [];
     for (const item of anchors) {
       const ref = item.ref as SourceRef;
       const row = this.store.get(ref);
@@ -1690,6 +1691,7 @@ export class AdjacentSourceExpander implements EvidenceExpander {
         const session = src.locator?.session;
         if (typeof session === "string" || typeof session === "number") {
           ranges.push({
+            anchor: ref,
             space: ref.space,
             connectionId: ref.connectionId,
             session,
@@ -1700,7 +1702,19 @@ export class AdjacentSourceExpander implements EvidenceExpander {
       }
     }
     const found = this.store.sourcesAtPositions(access, ranges);
-    return { refs: [...found.values()].map((v) => v.ref) };
+    const neighbors = [...found.values()];
+    return {
+      refs: neighbors.map(({ ref }) => ref),
+      anchors: neighbors.flatMap(({ ref, locator }) =>
+        ranges
+          .filter((range) =>
+            spaceKey(range.space) === spaceKey(ref.space) && range.connectionId === ref.connectionId &&
+            range.session === locator.session && typeof locator.ordinal === "number" &&
+            range.start <= locator.ordinal && locator.ordinal < range.stop,
+          )
+          .map(({ anchor }) => ({ ref, anchor })),
+      ),
+    };
   }
 }
 
