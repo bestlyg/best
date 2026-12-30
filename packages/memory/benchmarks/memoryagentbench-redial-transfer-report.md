@@ -602,3 +602,7 @@ TypeScript `1437923` 的 `qwen38-27b@2.0.2` 使用与 EventQA、FactCon 和 OSBe
 两种显式章节装配均改变了 **10/10** 份交付，两者的重排请求和分数收件也均有逐题记录。本轮有 **10** 次嵌入和 **30** 次重排，作答和判分调用为 **0**。逐字复现说明历史章节选配的输入可以在当前组装中重建。全量 Recall@5 继续按各自原生配对回执查阅。章节标题来自此归档，作为公开开发诊断单列。
 
 `ts-redial-section-boundary-crossover.7jGPygvb/verified.json` 的 SHA-256 为 `264db2ef3aa227bd4012a8412f3af0628dc00030575f33f961720ddb6f9802ec`。同目录 `plan.json` 为 `82142eeec8919b2fdae3d53434bb73a8b77da2536fb691842f8c14778c1c9945`，`contexts-01.json` 为 `5892ed613fbbf1a3ffee0c2d2691a648fb920aeb14817ce38f8abb8a693ea72b`，`checkpoint-01.json` 为 `a5499ecca52f407e4a12b8803954565994ea641feb4a2a75c437f5cefbb806e9`。
+
+随后将仅显式章节的复放扩展到同一公开开发历史的完整冻结题单。**200/200** 份正文均与历史章节版 `bff48fc` 逐字一致，**0/200** 份与统一预设逐字一致。三者的入模字符中位数依次为 **47,885、47,885、811.5**。独立进程按两批题序核对了 **8** 个分片、两套归档正文摘要，以及先导 **10** 题的逐字一致性。实际用了 **200** 次嵌入和 **200** 次重排，作答和判分次数均为 **0**。历史章节版的原生 Recall@5 继续归属原评分批次。此次覆盖一份已用于开发的公开历史，跨历史收益仍待原生配对验证。
+
+全量回执 `ts-redial-section-full-crossover.KMonF1si/verified.json` 的 SHA-256 为 `e2fc1a7af02db04996c32842af6bd9e1bf9a4a8155a5511825c2143fcf36ca1f`，同目录 `plan.json` 为 `025ea8b79f7bf1410e1671652302b3dd7c486aabb8e5ea3d8895af0996dc8e25`。
