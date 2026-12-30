@@ -999,6 +999,14 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 
 实验 `ts-qwen202-paragraph-sections-native-ab.PuBeYwuw` 的 `answer-plan.json` SHA-256 为 `99a4c7924f44e2f0690b1f1354ee1477579d0450ba0628e52e6adceb2c0d57b6`，`answer-verified.json` 为 `5f69a12f6d189fa71db94cf89cdd469658bf252b204423c0efe4b814ea40911d`。独立进程复算 **10** 项原生判分追加生成调用 **0**，`independent-verified.json` SHA-256 为 `a71b99b21706dbc046586dbb9ad24f78eac0d7f72b408e9ae2496b51e2b6b0d8`。
 
+#### 短名单去重复放
+
+TypeScript 选配 `52f4c94` 在同一来源的高分交付区间已完整覆盖某个候选片段时，使用冻结重排结果中的下一段补足短名单。统一预设的分差、长度、预算和选材参数保持原值。
+
+按每份历史的冻结题序取第 **21–25** 题，ReDial 同时取第 **121–125** 题。覆盖 EventQA 五份历史、FactCon 32K 单跳、262K 单跳、262K 多跳及 ReDial 共九份公开开发历史、**50** 道题。统一预设 **50/50** 份正文逐字复现原归档。两臂逐题共享嵌入、重排输入和原始分数。EventQA **5/25** 份正文和引用变化，FactCon 三个子任务和 ReDial 各为 **0/5、0/5、0/5、0/10**。两臂共 **50** 次嵌入和 **100** 次重排，新增生成与判分调用 **0**。
+
+逐份复算 `ts-qwen202-distinct-passage-shortlist.UcpBO495/verified.json`，SHA-256 为 `0c75601f6302247478ef6b41191dd71b626b40d31d8e0ac092a7528e75f3ea00`，同目录 `plan.json` 为 `a2c7203fb744589d9c4d019471ee56768149a9837a4aec6bf32f787918e7db51`。全部 **50** 道题已派发至原生作答对照 `ts-qwen202-distinct-passage-native.ivWjIxlS`。对照沿用每道题的原生提示和作答预算，候选和基准交付逐题重建并核对摘要。
+
 #### EventQA 第五份历史的分段离线复判
 
 第五份历史的原生 MemOS OSS 检索恢复 **100/100** 条。前 **400** 条和第四份历史的冻结快照逐条一致。隔离检索恢复回执 `ts-eventqa-native-add-read-recovery.2Nx75T7g/history-04/verified.json` SHA-256 为 `6839eef384a6e779ba2103cd539181e74985075b9c827811ba99c518df9a9cc6`，评分沿用该回执对应的 **500** 条检索快照，SHA-256 为 `0880d7e7450fa0f31ec106d64a6adc97a401475c8d37e42916ee497f8b31ea24`。
