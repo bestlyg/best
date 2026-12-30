@@ -1168,9 +1168,18 @@ TypeScript `b9335878` 接通 `linked.passages` 的 `path_scorer`。补充片段�
 
 原统一预设和指定原生对照的 **60** 份作答及原生判分均通过逐题核验。EventQA 使用同环境原生 MemOS OSS，FactCon 多跳使用同环境原生 agentmemory。变体按原生提示、原输出上限和共享准入开始作答。回执目录 `ts-linked-path-scoring-development.yllTRy9N` 的 `materialization-plan.json` SHA-256 为 `c300d845fc5a3aca6c5fcf5541da0870b67ce43631924b917a47d886b7d2bab5`，`delivery-verified.json` 为 `f2df577987e79d4f6d43fbb4f25aaa255148b51e9857a8fa1c917e7fcb91c6ad`，`answer-plan.json` 为 `24c729249bf65f9f1223dff65413c54250d0fc0078e7779aa6723054b20d81df`。
 
+原路径评分选配已结算。以下均为冻结公开开发题的 SubEM，候选、统一预设与指定原生对照逐题共同有效。路径评分选配新增 **30** 次原生作答，沿用已核验的 **60** 份对照作答。独立复判新增模型调用 **0**。
+
+| 开发任务 | 共同有效／计划 | 路径评分选配 | 原统一预设 | 同环境原生对照 | 相对统一预设 | 相对原生对照 |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| EventQA | 20/20 | 17/20（85.00%） | 17/20（85.00%） | MemOS OSS 18/20（90.00%） | 0.00 个百分点（1 胜、18 平、1 负） | −5.00 个百分点（0 胜、19 平、1 负） |
+| FactCon 262K 多跳 | 10/10 | 1/10（10.00%） | 2/10（20.00%） | agentmemory 0/10（0.00%） | −10.00 个百分点（0 胜、9 平、1 负） | +10.00 个百分点（1 胜、9 平、0 负） |
+
+回执 `ts-linked-path-scoring-development.yllTRy9N/verified.json` SHA-256 为 `3f8e761b174240457a577453c714f0d7125ded3a05abef4d049763e61e8b21b4`。已核对逐题作答收件及独立复盘汇总。
+
 TypeScript `e5edb7b1` 固定上述 **30** 道公开开发题，复放统一预设、原路径选配及路径评分后扩窗三种交付。第三臂只设置 `line_context_chars = 900`，上限沿用既有局部扩窗的前后字符总额。统一预设与原路径的正文、引用及重排回执逐题复现。路径评分和路径评分加扩窗的所有重排输入与分数逐题相同，最终来源引用 **30/30** 道相同。EventQA 的 **16/20** 份正文改变，入模字符中位数 **2,160→2,492.5**。FactCon 262K 多跳 **2/10** 份改变，中位数 **857→900**。共享服务执行 **30** 次嵌入和 **90** 次重排，作答和原生判分的模型调用为 **0**。
 
-独立核对原生作答模板、采样、关闭思考、输出上限及共享准入。复核 **60** 份既有作答与判分，原路径臂 **30/30** 份实际请求摘要逐字复现。扩窗臂有 **12/30** 份与原路径请求完全相同，余下 **18** 份须原生作答。`ts-linked-path-context-development.4SWToQXf` 下的 `materialization-plan.json` SHA-256 为 `ea371189f61f34454d3a7e1407261a393f433f8e485d0b9d6515dde2650e31b7`，`delivery-verified.json` 为 `7310c27129044c98510f48bab8b20b12ab88ba1ae5e7692419110c851e1749cf`，`native-preflight.json` 为 `f71bb543a622b305d6705dd718f395f4f241d32babf1ed7603afb3414cbcd5c1`。
+独立核对原生作答模板、采样、关闭思考、输出上限及共享准入。复核 **60** 份既有作答与判分，原路径臂 **30/30** 份实际请求摘要逐字复现。扩窗臂有 **12/30** 份与原路径请求完全相同，余下 **18** 份须原生作答。`ts-linked-path-context-development.4SWToQXf` 下的 `materialization-plan.json` SHA-256 为 `ea371189f61f34454d3a7e1407261a393f433f8e485d0b9d6515dde2650e31b7`，`delivery-verified.json` 为 `7310c27129044c98510f48bab8b20b12ab88ba1ae5e7692419110c851e1749cf`，`native-preflight.json` 为 `f71bb543a622b305d6705dd718f395f4f241d32babf1ed7603afb3414cbcd5c1`。原路径评分独立复判通过后，扩窗臂已启动按原题序作答，只提交变化的 **18** 份请求。
 
 #### EventQA 第三、四份历史的字面覆盖与作答诊断
 
