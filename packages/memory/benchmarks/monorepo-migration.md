@@ -453,6 +453,10 @@ FactCon 32K 单跳复判扩展至前 **25/100** 题，原 **10** 份快照和原
 
 前 **50/100** 题独立复判全部有效。TypeScript `1437923` 的 SubEM **45/50（90.00%）**，同批原生 agentmemory **42/50（84.00%）**，差 **+6.00** 个百分点（6 胜、41 平、3 负）。新增 **25** 对两侧各答对 **22** 题。前 **25** 题的原始快照和作答归档摘要逐项一致。**100** 份实际作答请求和 **100** 项原生判分通过复核，新增模型调用为 **0**。回执 `ts-qwen202-factcon-sh32k-native-prefix50-v2.HB1BfbVN/factcon-sh32k/verified.json` SHA-256 为 `5d03b25693bedcc507c95fdf7e713da7168e8b154a0646cf7bdd6e84c2524679`，同目录快照 `factcon-sh32k.json` 为 `e41df08483b97084845b771a591acc461ff50b834a2ae20f4fe9b1885c09bf97`。
 
+32K 单跳全量 **100/100** 对共同有效。TypeScript `1437923` 的官方 SubEM 为 **94/100（94.00%）**，同批原生 agentmemory 为 **82/100（82.00%）**，差 **+12.00** 个百分点（15 胜、82 平、3 负）。新增后 **50** 对为 **49/50 对 40/50**。独立进程先校验原 **50** 题的回执和逐题归档摘要，再逐字复建两臂 **200** 份原生请求、复算 **200** 项判分，新增模型调用 **0**。
+
+完整作答回执 `ts-factcon-qwen202-native300.HlLeDX70/factcon-sh32k/factcon-sh32k.json` 的 SHA-256 为 `31e3259396f2f97657f32ec90350ecffa30c20719fa83e99e2e424228493b842`，常规离线复判 `independent-native.json` 为 `dbbe67e39985706dffd93cba0f1d8d82401156325e9136819c27cbdac59dc191`。原生提示独立复核 `ts-qwen202-factcon-sh32k-native-exact100-v2.ttW9dXCt/factcon-sh32k/verified.json` 为 `80fc13121a507b567a37be7c08d52e1653a6fb8375c983db94def374a6343bc2`。262K 单跳和多跳的回执分别结算。
+
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 
 DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `1437923` 使用同一 `2.0.2` 冻结装配，两臂从空状态运行，主对照为原生 SkillNudge + streamICL。预检核对了官方题单、运行器、工具适配、MySQL **8.0.44** 的原镜像、原生提示、共享辅助模型与生成限流，新增模型调用 **0**。已进入评分，随后逐题重放双臂动作和官方判分。目录 `ts-dbbench-qwen202-native151.OkgINFUQ` 的 `plan.json` SHA-256 为 `329b993a03a0a9bac2d463b763bc61a774ed9ed56ccceb3f5a8718e137c8ec7e`，`run.py` 为 `5acc448e01e0da3abf459e803e9e02767fa063481edab87ed4f528ac7017c450`。
@@ -862,6 +866,18 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 | ReDial | Recall@5 | 5/5 | 0.00% | 10.00% | +10.00 | 1 / 4 / 0 |
 
 独立进程从 **20** 份作答收件复算原生分数。两个面板分别只在一题上出现差异，方向相反，统一预设沿用 **140**。此次为阈值消融，完整原生竞品配对各自继续结算。回执 `ts-qwen202-context-expansion-native-ab.5zL9eAZ9/answer-verified.json` SHA-256 为 `1fa605fcff048550053b4a6156e2a783cd5281b1408c530a21482de628465afb`，同目录 `answer-plan.json` 为 `1e2e65ef364b0a4dd7f4f23224541eb6b0b0163f2550eb343660344b31b2d657`。
+
+#### 可选段落分段复放
+
+提交 `926ed32` 为 `relevant.section` 增加按空行确定段落边界的选项。复放使用 `boundary = "paragraph"` 和 BM25，按每份来源选一段，随后走同一长文精排。沿用四份冻结公开开发历史各前五题、同一嵌入与重排服务和原预算。实验关闭了作答与判分。**20/20** 份基准交付逐字复现 `1437923` 的原归档。
+
+| 开发面板 | 独立历史 | 入模正文改变 | 入模字符中位数（统一预设 → 段落选配） |
+| --- | ---: | ---: | ---: |
+| EventQA | 2 | 0/10 | 12,321.5 → 12,321.5 |
+| FactCon 32K 单跳 | 1 | 0/5 | 1,053 → 1,053 |
+| ReDial | 1 | 5/5 | 847 → 47,850 |
+
+复放记录 **20** 次嵌入和 **40** 次重排。回执 `ts-qwen202-paragraph-sections-replay.ebf5AqNR/verified.json` SHA-256 为 `e5544aac64b6dbd3bde6c3c9dba48767976acc0f90e8013e14146f5e17ff445f`，同目录 `plan.json` 为 `167210e05b29d23a2717ad3015874e7436c63d91ab87a89621a7bfc3d08a69bb`。ReDial 原生作答实验 `ts-qwen202-paragraph-sections-native-ab.PuBeYwuw` 已用原五题、同一原生模板和共享生成准入开始作答。实验成绩与统一预设主配对分别记录。
 
 #### EventQA 第五份历史的分段离线复判
 
