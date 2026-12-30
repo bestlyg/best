@@ -2213,6 +2213,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 
 只对第 **9–10** 题启动新的隔离原生对照。Qdrant 子进程的文件描述符软上限设为 **65,536**，父进程实测仍为 **1,024**。补跑使用同版本 Qdrant、同一原生 MemOS OSS worker 契约、原模型与共享限流，以及已验证的前十题候选归档。已取得原生形成收件。新目录 `ts-longmemeval-native-09-10-nofile.SSb2GqnN` 的 `plan.json` SHA-256 为 `8debbcbd2925acf8a742236713f4ead59d5c3f2922e40f5954508c3ce8c496ba`，`qdrant-process-limit.json` 为 `a252a7464bf5c238d117f1ce3ef5ba9c5fed9f4b557d2c826eb15815c65e9633`，逐字相同的 `worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
 
+第 **9、10** 题恢复原生检索，实际出站查询和两侧交付均通过核验。**2/2** 对共同有效，TypeScript `950d17e` 与原生 MemOS OSS 各 **2/2**。前十题合计 **10/10** 对有效，TypeScript **8/10（80.00%）**、原生 MemOS OSS **7/10（70.00%）**（**+10.00** 个百分点，2 胜、7 平、1 负）。恢复批次 `ts-longmemeval-native-09-10-nofile.SSb2GqnN` 的 `prefetch/retrieval.json` SHA-256 为 `8a222e56075dcdb04247c09cfc940aaa901e2d83c6dd033eb00a7a92c63a3248`，`scoring/verification.json` 为 `8f64b7a57e62c930fc2d13aaa09f985afb8b65934ef95d988c487b5feb0de8f8`。
+
+离线总账核对旧 **25** 份评分回执与逐题结果一致，并将两题新增配对绑定到已独立核验的候选入模快照。累计 **41/120** 个开发位置、**40** 对共同有效，TypeScript **36/40（90.00%）**、原生 MemOS OSS **31/40（77.50%）**（**+12.50** 个百分点，6 胜、33 平、1 负）。总账核验 **80** 份作答交换，新增模型调用 **0**。目录 `ts-longmemeval-frozen-coverage-after09-10-bound.8rnUESNV` 的 `verified.json` SHA-256 为 `f45efbd8decfada7f2efbe1ee2d4c28d1a1dac60dad3f9d465816781a211823c`，`audit.py` 为 `1e55df5fadb9e20dc3779ba671c55e94bee64ff4a3d5d06b57ad61961de2f745`。
+
 标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。 按仓库说明补齐评估依赖并构建 TypeScript 后，在 `46f91ed` 的隔离工作树运行完整离线评估协议测试，**290** 项测试及 **32** 项子测试全部通过。
 
 第 **46–55** 题的两份原生检索均已核对冻结顺序、共享限流和 **10/10** 条出站查询摘要。标准入口的逐题控制器正等待第 **46** 题候选归档闭合。计划 `ts-longmemeval-46-55-standard.nd2sPbWC/plan.json` 的 SHA-256 为 `e002094ee946f17a5b4a93d4918aabf8fab29539bd3720758d2ce523faaa083e`。
