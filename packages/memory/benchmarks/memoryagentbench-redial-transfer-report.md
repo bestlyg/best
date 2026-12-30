@@ -577,4 +577,14 @@ TypeScript `1437923` 的 `qwen38-27b@2.0.2` 使用与 EventQA、FactCon 和 OSBe
 | FactCon 32K 单跳 | 5 | 1,053 | 34,462 | 1,053 | 34,462 |
 | ReDial | 10 | 851.5 | 46,836.5 | 47,910.5 | 47,910.5 |
 
-表中为实际入模字符中位数。ReDial 两个分段组合的 **10/10** 份实际作答请求逐字一致。四臂使用同一原生提示、题面及评分。每道题轮换先答顺序，同题同一实际请求复用一个响应。**25** 题共 **60** 份不同的原生请求，预检逐字复建原候选请求并已开始作答。召回复核 `ts-qwen202-paragraph-shortlist-factorial.bUNk2Mj1/verified.json` SHA-256 为 `9959cadf540c624947b178ac3cce926dfb3aa30a5a5f0bacbfe012403cc9d619`，原生作答计划 `ts-qwen202-paragraph-shortlist-native.TCliADmq/answer-plan.json` 为 `fea33d5bd9c5a8f79d33f2b06aaa72140c1f26482ab310b26382b412c76f1caa`。
+表中为实际入模字符中位数。ReDial 两个分段组合的 **10/10** 份实际作答请求逐字一致。四臂使用同一原生提示、题面及评分。每道题轮换先答顺序，同题同一实际请求复用一个响应。**25** 题共 **60** 份不同的原生请求，作答前已逐字复建原候选请求。召回复核 `ts-qwen202-paragraph-shortlist-factorial.bUNk2Mj1/verified.json` SHA-256 为 `9959cadf540c624947b178ac3cce926dfb3aa30a5a5f0bacbfe012403cc9d619`，原生作答计划 `ts-qwen202-paragraph-shortlist-native.TCliADmq/answer-plan.json` 为 `fea33d5bd9c5a8f79d33f2b06aaa72140c1f26482ab310b26382b412c76f1caa`。
+
+四臂共 **25/25** 题有效。独立进程重建原生请求并重算官方判分，本次复判新增生成调用 **0**。原评分对 **60** 份不同请求共记录 **61** 次模型调用。
+
+| 开发面板 | 官方指标 | 统一预设 | 移除短名单 | 分段加短名单 | 仅分段 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| EventQA（10/10） | SubEM | 90.00% | 70.00% | 90.00% | 70.00% |
+| FactCon 32K 单跳（5/5） | SubEM | 100.00% | 0.00% | 100.00% | 0.00% |
+| ReDial（10/10） | Recall@5 | 13.33% | 13.33% | 13.33% | 13.33% |
+
+对统一预设，去掉短名单在 EventQA 为 **1 胜、6 平、3 负**，FactCon 32K 单跳为 **0 胜、0 平、5 负**。ReDial 的两个分段组合均为 **1 胜、8 平、1 负**，去掉短名单则逐题同分。统一预设继续保留原短名单。原生复判回执 `ts-qwen202-paragraph-shortlist-native.TCliADmq/verified.json` 的 SHA-256 为 `00570846893e896904cf1163930766fc44f0215fc6c4aea6233095b1871d244e`。
