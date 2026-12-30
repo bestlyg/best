@@ -1128,7 +1128,9 @@ FactCon 32K 用多个同源片段占据较多短名单名额，EventQA 和 ReDia
 
 请求覆盖回执 `ts-eventqa-query-anchor-audit.kiGObfdS/verified.json` 的 SHA-256 为 `58c4ff85d0ebef733e821f5eee2c3073bb8fc3313b2038ab5a1fb5f7afe93b36`，同目录 `plan.json` 为 `6300974363f104c37713068938c6a7477be83bdf1b96eb33f4c1f0d90998ac00`。 原始召回查询复核 `ts-eventqa-raw-query-anchor-audit.PjqowrQJ/verified.json` 为 `f3a4349b8b123004360fa75b9c9dd626f2dec71912e8baee8c3578222161311a`。来源追溯回执 `ts-eventqa-query-anchor-source-audit-v2.pBhjjnp8/verified.json` 为 `3a7d0761146dca15073c28119144074fede233ed30d80a1fb8f6774b1eb6517d`，同目录 `plan.json` 为 `829b28348764c0082f768dd08a94496f0e87c84a34ccbb2242aaa402b6e1252f`。首次追溯因把归档目录当作文件路径再次取父目录而退出，修正后复跑全部 **500** 题，保留首次回执。
 
-冻结五份开发历史各第 **16–20** 道题，启动 **25** 题的原装配召回复放。使用原始召回查询逐题检查每次重排的实际输入与最终交付，沿用冻结的 TypeScript 版本、预算和辅助模型。回放计划 `ts-eventqa-anchor-rerank-audit-v2.4IYIhFkZ/plan.json` 的 SHA-256 为 `e3a0039a9401d59d6ea2e4e63ad32a5ff0aec3c133f685fa9fc6aa18353bb39b`。
+冻结五份开发历史各第 **16–20** 道题，用原始召回查询和冻结的 TypeScript 版本回放正常召回入口。**25/25** 份正文与证据顺序逐字复现。**150** 个逐题词项中有 **11** 个最终可见。其余 **139** 个中，**90** 个仅见于第一次重排输入，**47** 个见于两次重排输入，**2** 个在两次输入均未出现。第一次重排累计 **3,245** 对文本，第二次重排累计 **1,600** 对。后续优先检查两次重排间的片段选择，再用原生作答判定是否改善。此次回放执行 **25** 次嵌入、**50** 次重排，新增作答和裁判调用 **0**。
+
+`ts-eventqa-anchor-rerank-audit-v2.4IYIhFkZ/verified.json` 的 SHA-256 为 `16ca2af4ebfd0aefd76fa46576d65ae88488115ed20f54a4a7dcc0add8ea38d7`，同目录 `plan.json` 为 `e3a0039a9401d59d6ea2e4e63ad32a5ff0aec3c133f685fa9fc6aa18353bb39b`。核对 **5** 份回放检查点和汇总逐项一致。
 
 #### EventQA 第三、四份历史的字面覆盖与作答诊断
 
