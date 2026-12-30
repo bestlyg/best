@@ -74,11 +74,11 @@
 
 - `2.0.2` 的 LoCoMo 首份完整开发历史容量复验已进入同批原生 MemOS OSS 双臂评分。从原 **152** 题纳入全部 **27** 道满足技术失败条件的题，满足该条件的空作答中，候选有 **3** 侧、MemOS OSS 有 **26** 侧。预检逐条核对 **54** 份请求，唯一更改是两侧作答上限 **8,192→16,384** token，预检新增模型调用 **0**。评分单独结算。[技术失败条件与回执](benchmarks/monorepo-migration.md#202-首份完整历史的作答容量复验)
 
-- `2.0.2` 的 LongMemEval-S 完整公开开发复验中，原生 MemOS OSS 的 **120/120** 条检索已独立预检。TypeScript `1437923` 从空状态形成及召回。首 **8/120** 份历史已完成原生作答和独立复判，**8/8** 对共同有效，TypeScript 与同批原生 MemOS OSS 均为 **6/8（75.00%）**（1 胜、6 平、1 负）。已核验 **16** 份原生作答交互摘要，后续按原队列推进。[LongMemEval-S 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-longmemeval-s-原生复验)
+- `2.0.2` 的 LongMemEval-S 完整公开开发复验中，原生 MemOS OSS 的 **120/120** 条检索已独立预检。TypeScript `1437923` 从空状态形成及召回。第 **1–10、12** 题已完成原生作答和独立复判，累计 **11/120** 题，**11/11** 对共同有效。TypeScript 与同批原生 MemOS OSS 均为 **9/11（81.82%）**（1 胜、9 平、1 负）。前 **8** 题逐项一致，已核验 **22** 份原生作答交互摘要。[LongMemEval-S 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-longmemeval-s-原生复验)
 
 - Cachly 的公开 CPU 评估镜像及六份固定模型资产已通过发布摘要核对。LoCoMo 首份完整公开开发历史的 **5/5** 道冻结查询已完成原生检索并进入同模型双臂评分。LongMemEval-S 前 **3** 份历史已启动原生检索，待验证检索回执后进入双臂评分。[发布证据及比较范围](benchmarks/sota-reference.md#cachly-原生评估包)
 
-- LongMemEval-S 的 AI-Memory-Book 原生 CPU 检索已覆盖冻结开发序列 **120/120** 份独立历史。独立核验 **5,679** 个会话、**59,084** 条已写入消息和 **19,668** 条检索交付消息，原生检索 P50 为 **1.316 秒**，检索与核验新增模型调用为 **0**。前 **8** 份回执逐字复用，第 **9** 份修复 Unicode 分隔符误判后的原生正文摘要与故障现场一致。TypeScript `1437923` 已与同批原生 AI-Memory-Book 独立复判前 **3/120** 题，**3/3** 对共同有效。原生准确率均为 **2/3（66.67%）**，差 **0.00** 个百分点，逐题同分。第 **4–8** 题已排在首批之后。Maasv **91.20%** 的榜单版仍缺可部署后端。 [AI-Memory-Book 复验](benchmarks/sota-reference.md#ai-memory-book-原生检索配对) · [Maasv 原生运行说明](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/maasv.md)
+- LongMemEval-S 的 AI-Memory-Book 原生 CPU 检索已覆盖冻结开发序列 **120/120** 份独立历史。独立核验 **5,679** 个会话、**59,084** 条已写入消息和 **19,668** 条检索交付消息，原生检索 P50 为 **1.316 秒**，检索与核验新增模型调用为 **0**。前 **8** 份回执逐字复用，第 **9** 份修复 Unicode 分隔符误判后的原生正文摘要与故障现场一致。TypeScript `1437923` 已与同批原生 AI-Memory-Book 独立复判前 **3/120** 题，**3/3** 对共同有效。原生准确率均为 **2/3（66.67%）**，差 **0.00** 个百分点，逐题同分。第 **4–8** 题已进入原生评分。首三题与 MemOS OSS 批次的 BestMemory 作答请求逐字等价，三题判分一致。Maasv **91.20%** 的榜单版仍缺可部署后端。 [AI-Memory-Book 复验](benchmarks/sota-reference.md#ai-memory-book-原生检索配对) · [Maasv 原生运行说明](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/maasv.md)
 
 - LoCoMo 的 AI-Memory-Book 原生检索先导与 Cachly 使用同一组 **5/5** 道冻结公开开发题。用 `fe403d1` 的已发布共享对话检索从空库写入 **19** 个会话、**419** 条发言，保留 **116** 条带图像说明的发言。已核对原文、日期及顺序，检索及预检新增模型调用为 **0**。同 Qwen 和原生提示的评分排在 Cachly 同题独立复判之后，同一请求下可验证的 BestMemory 作答及判分将逐题复用。 [LoCoMo 共享对话检索回执](benchmarks/sota-reference.md#ai-memory-book-的-locomo-共享对话先导)
 

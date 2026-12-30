@@ -575,6 +575,8 @@ Counterparts Conan 配对的 **152/330** 道冻结前缀已独立复判，覆盖
 
 首 **8/120** 份冻结公开开发历史已完成原生作答及独立复判，**8/8** 对共同有效。TypeScript `1437923` 和同批原生 MemOS OSS 的准确率均为 **6/8（75.00%）**，差 **0.00** 个百分点（1 胜、6 平、1 负）。核对原始检索摘要、候选归档、冻结题序、两臂逐题判分和 **16** 份原生作答交互。汇总新增模型调用 **0**，后续继续按原计划评分。回执 `ts-longmemeval-qwen202-prefix8.iZHFXm2e/verified.json` 的 SHA-256 为 `5fc4700c466f3e491a4d6ea52467e16a906dd2b138815d8898bc21da6c3244cc`。
 
+同批次已独立核验第 **9、10、12** 题，新增 **3/3** 对有效，两边均为 **3/3**。累计覆盖第 **1–10、12** 题，共 **11/120** 个冻结开发位置，**11/11** 对有效。TypeScript `1437923` 与同批原生 MemOS OSS 均为 **9/11（81.82%）**，差 **0.00** 个百分点（1 胜、9 平、1 负）。按原题序核对前 **8** 题的原始归档和逐题判分，汇总 **22** 份原生作答交互。第 **11** 题按原队列评分。本次汇总新增模型调用 **0**。`ts-longmemeval-qwen202-wave12.u55fK4zQ/verified.json` 的 SHA-256 为 `96d917d9c11e1fa49bbddd5dd28bfe863d1ec5e4185943b8e77700de3dc1101e`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：

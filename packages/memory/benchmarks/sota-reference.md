@@ -1275,6 +1275,8 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 首批 **3/120** 题已完成原生评分和独立复判，**3/3** 对共同有效。TypeScript `1437923` 与同批原生 AI-Memory-Book 均为 **2/3（66.67%）**，差 **0.00** 个百分点（0 胜、3 平、0 负）。核验 **6** 项原生作答交互、双方合计 **12** 份实际作答及裁判收件。复判新增模型调用 **0**。同一评分目录的 `verified.json` SHA-256 为 `ff9b590f0609f8c6948b5179efb71876c49ea01032ab7da26b11ad949eca2564`，`native.json` 为 `9c123c94b5c31cfce03737f2bbaebcbd0e6b9da69b57e5a740672234bb2a0cd5`。
 
+按首三题的原始题号对齐两个独立配对批次。BestMemory 的 **3/3** 份候选正文和实际作答请求摘要相等。三份返回文本各有变化，官方判分逐题一致。BestMemory 两批均为 **2/3**，同题 AI-Memory-Book 为 **2/3**，同题 MemOS OSS 为 **1/3**。两轮分别完成候选作答和原生复判，首三题的对齐新增模型调用 **0**。`ts-longmemeval-first-three-two-controls.6tx_iyt1/verified.json` 的 SHA-256 为 `af04a96e20362e0db7c6a7a90df310ef0dfcf181aee2de9dd5e27b6596598877`。
+
 ### AI-Memory-Book 的 LoCoMo 共享对话先导
 
 发布方报告 LoCoMo **92.14%（1,419/1,540）**。该轮使用不同的答题模型与额外指令，以下先导采用已发布的共享对话 CPU 检索器与项目冻结的原生作答协议。检索代码固定为官方说明链接的组合提交 `fe403d194fc95a45bc31733a8428855133f7bdc8`，LoCoMo 写入与检索分发固定为 OmniMemEval `b591065cf6190d63f1a13808dc0a0b942b3cbafc`。 [原生模式与发布轮次](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md#shared-dialogue-selection)
