@@ -1964,6 +1964,8 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 在既有 Shopping 进程退出后，组 **131** 启动单独的候选补跑，共用新恢复任务的串行商店锁。采用组 **85** 已验证的原生启动入口，逐项绑定原冻结题序、候选装配、原生提示、共享限流和现有 MAGE 归档。计划 `ts-shopping-frozen-group131-candidate-serialized.IRPcr4gr/plan.json` 的 SHA-256 为 `fc1be94ac017f2a083bbaf23925597e4824946581071a2d76c5d072293ee61f2`。
 
+组 **60** 的冻结候选已有六步完整轨迹，已逐项核对 **7** 份原生回执。上一轮 MAGE 在商店就绪后访问中断，清理前商店退出状态为 `143`，已有原始失败回执。独立补跑只恢复原生 MAGE，复核新旧运行契约逐字一致后，等待组 **131** 释放同一串行商店锁。预检模型调用为 **0**。计划 `ts-shopping-mage60-serialized.DllTQLZr/plan.json` SHA-256 为 `45b9471d1ee6262886713002912b1273bcb168a7745b3eabef8eb69b6e8155a9`，原生契约摘要为 `e2cb1b6b0cbf2f8b94381bad638a1964c7821f8f26aef46b1c8ff55796c84db2`。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
