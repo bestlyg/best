@@ -1199,6 +1199,14 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 
 汇总回执 `ts-infbench-character-frozen-prefix25.pYtwx4ME/verified.json` 的 SHA-256 为 `2ba586934283e152797869bedcabe23e306be9dc1d2ff6cb9a810f724f7d1ae9`。隔离批次 `ts-infbench-native-neo4j-recovery-24-30.Jcn7BMCx/pairing` 下 `question-024/independent-native.json` 为 `d091b30435b13ab3726cf43644b412cde530914148fb9598685621c125a04f40`，`question-025/independent-native.json` 为 `f11026617e0c76d89a5de51802a3a01c702e0032b498d9b45db4213cf4da762a`。
 
+#### InfBench 作答容量消融
+
+固定字符预算分组 `274ff2e` 的前 **25** 道公开开发题。两臂实际入模字符中位数分别为 **47,978** 和 **47,976**。在官方 **1,200** token 作答上限下，TypeScript 有 **20/25** 题返回 `length`，同批原生 MemOS OSS 有 **6/25** 题返回 `length`。逐题使用原摘要收件及原生检索快照重建 **50** 份实际作答请求，核验原生模板、完整正文和答题交互摘要，并使用已保存的裁判响应复算 **50** 项官方判分。新增模型调用 **0**。
+
+在两套已冻结交付上比较 **1,200** 和 **2,400** 两档作答上限。每题两侧各自保留同一入模正文及原生提示，四个请求按原冻结题序轮换先答。采用原模型、原生 F1 评分、**8,192** token 裁判上限和原共享生成限流。正式开发配对沿用官方作答上限。交付预检 `ts-infbench-answer-length-preflight.qebFxv2D/plan.json` 的 SHA-256 为 `d07d47e150ce29a9269b1e709c87baa8a679efd0541c2958d14f8710fdcf6ae5`。
+
+已逐题核对四种配置的请求摘要及先答计划，冻结 **25** 道题、**100** 份诊断请求。四种配置分别有 **7、6、6、6** 次先答。独立控制器等待正在评分的短名单宽度消融结束后再进入在线作答，沿用共享生成准入。作答计划 `ts-infbench-answer-length-native.qfb3Z7tp/answer-plan.json` 的 SHA-256 为 `d929af4b96bd3eab9c282f7675a23e1fe077fc1bb43c1a3f7c3d409dd5f680f1`。
+
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
 默认分组离线复放了 **56** 次逐请求核验的摘要，在第 **57** 次请求定位到 **11,385** 字符的原输入。按冻结模型和相同请求摘要隔离复验，**1,024** 和 **2,048** token 两档都以 `length` 结束。用回移植 `274ff2e` 启用条件式 **4,096** token 重试，保留原分组、提示、原生检索、限流及判分。该补跑经远端模拟回归和 **56** 次零模型重建通过预检，已进入原生配对。离线复放 `ts-infbench-window13-default-formation-replay.cxavy649/verified.json` SHA-256 为 `8035b09f0d4f99af89df429d858a7924a3b7dc66e412d710ad87699f10104f19`。边界复验 `ts-infbench-window13-default-summary-boundary.Q63dQw2X/verified.json` 为 `1aa6ffc7f7f4400079f4518fee6858146006321b72041722f781f0e25f6bde14`，补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/plan.json` 为 `76e3db14525ebeab20075272ed1c37938b4efb8241b92dc76a432b3a620d3ebd`。
@@ -1626,6 +1634,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 新的组 **85** 原生 MAGE 控制器已按原生契约、冻结商品资产、题单及共享限流通过预检，新增模型调用 **0**。在前一批商店退出后已进入原生采集，候选恢复后按冻结评分器共同复判。计划 `ts-shopping-mage85-native-prefetch.BYzxfqgr/plan.json` SHA-256 为 `ed735475409874f92c27f597ee42b7639ca33a74255d11d3613d62fdacf7891a`，其原生预检契约与原件同为 `181beac862dc784dbb9e9c4a22841ec26c6a3a3f556716a8529fd02c31eb64bc`。
 
 组 **85** 的候选也已按最后一个终止快照完成零模型调用预检。新调度只补跑该组的 BestMemory 臂，保留其他组和本组长上下文的现有回执。它等待正运行的组 **85** MAGE 对照退出，再以独立回环商品服务从空状态执行冻结六步。继续使用原生提示、资产、模型、共享限流及正式评分入口。计划 `ts-shopping-frozen-group085-candidate-isolated.vwwJLWdf/plan.json` SHA-256 为 `da0f223cfbec67903f02c2e41a5719f56feea57ca57ddec44ee790159e78feec`，运行入口 `run-one-candidate.py` 为 `ca8d5702e98d8cf8dc36e65b6124f1cb5c58e293f0e5c092cb9651cb4927e439`。
+
+隔离原生 MAGE 已正常退出，归档组 **85** 的全部 **6** 步轨迹、成交价格账本和 **256** 份经核验的网关响应。实际原生运行契约与冻结预检逐字一致，候选回执由既有隔离队列补齐后共同复判。对照 `ts-shopping-mage85-native-prefetch.BYzxfqgr/mage-085/native-audit.json` SHA-256 为 `58ab25a4963531bf68610265526e85044ec58ece59508f433fd37190651d84f7`，同目录 `native-run/checkout-prices.jsonl` 为 `d7df537a72b0a7e5ec4f5225c1e3e1c2e3f9bfaf9d53ca8e17f0dd0006046158`。
 
 #### 2.0.2 统一预设的 Math 和 Physics 共享模型复验
 
