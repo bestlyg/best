@@ -552,3 +552,5 @@ TypeScript `1437923` 的 `qwen38-27b@2.0.2` 使用与 EventQA、FactCon 和 OSBe
 目录 `ts-redial-qwen202-native200.ubuEkyVG` 的 `plan.json` SHA-256 为 `b19f4cbb11f18ca014bd96c8d1810c535edfdd42f87724cc8a4f245568d0c2ae`，`preflight.json` 为 `82234c517ea4a1729a9ef068c412a94043954d542428051f351845cec84c8b8a`，复用的检索原件为 `897d6667b6e909eb5ddca76b50ae936187d4ab387ebb4e684d008a9d54ac9744`。
 
 已独立复判冻结题序前 **10/200** 题，**10/10** 对共同有效。TypeScript `1437923` 和同批原生 MemOS OSS 的 Recall@5 均为 **10.00%**，差 **0.00** 个百分点，逐题持平。**20** 份实际作答请求逐字匹配官方模板及各臂证据，独立复算 **20** 项原生判分，新增模型调用 **0**。回执 `ts-qwen202-native-prefix10-mab.zU2ojb9c/redial/verified.json` SHA-256 为 `ddff9f79a85094ef60bd30cc4c74a7636a6181d3c22d5fbc68c621a043143bef`。
+
+复判扩展至前 **25/200** 题，原 **10** 份快照和原始作答回执逐项一致。**25/25** 对共同有效，TypeScript `1437923` 与同批原生 MemOS OSS 的 Recall@5 均为 **10.00%**，差 **0.00** 个百分点（1 胜、23 平、1 负）。**50** 份实际作答请求逐字匹配原生模板与证据，**50** 项原生判分复算一致，新增模型调用 **0**。回执 `ts-qwen202-native-prefix25-mab.RN01pYav/redial/verified.json` SHA-256 为 `098c31339b0d2af8c1dd037f9740516f0b1b37151ff52a66f116628f19396b8d`。

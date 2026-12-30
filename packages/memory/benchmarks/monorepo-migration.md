@@ -431,6 +431,8 @@ EventQA 复验使用五份冻结公开开发历史共 **500** 题，TypeScript �
 
 首 **50/500** 题已独立复判，原评分协议和前 **25** 题的快照逐项一致。**50/50** 对共同有效，TypeScript `1437923` **43/50（86.00%）**，同批原生 MemOS OSS **40/50（80.00%）**，差 **+6.00** 个百分点（8 胜、37 平、5 负）。逐字核对 **100** 份实际作答请求并复算 **100** 项原生判分，新增模型调用为 **0**。回执 `ts-qwen202-eventqa-prompt-prefix50.7es65X4F/verified.json` SHA-256 为 `5ccbf9ce72e1a22fa11d1decc5c0fcd684730c77c05ce20d29e8b1208a0df60b`，冻结快照 `eventqa-full.json` 为 `e40429ddec1fbc177f2e4638f03bde110e993e4fd1b38b541f6411a01e90bbfc`。
 
+首 **75/500** 题已独立复判，前 **50** 份配对的原始快照和复判回执逐项一致，新增 **25/25** 对共同有效。TypeScript `1437923` **63/75（84.00%）**，同批原生 MemOS OSS **61/75（81.33%）**，差 **+2.67** 个百分点（9 胜、59 平、7 负）。逐字复建 **150** 份原生作答请求，复算 **150** 项原生判分，新增模型调用为 **0** 次。回执 `ts-qwen202-eventqa-prompt-prefix75-verified-env.Ibs7mnYQ/verified.json` SHA-256 为 `459c9f88a9e90218fe5cfdfe48761e6a491fc04d2690b227101d5aa79e254af6`，`eventqa-full.json` 为 `64e68471c29efee323bc31f6a193c5442cea731bc0d2c4a340508188c47a2db4`。
+
 OSBench 使用同一 `2.0.2` 冻结预设、`2026-W53` 的完整公开开发题序 **150** 题和原生 SkillNudge + streamICL。预检核对原生运行器、适配器、工具镜像、环境、辅助模型和共享生成限流，新增模型调用 **0**。控制器等待三个已排队的 OSBench 批次完成，再从空状态运行双臂并重放动作评分。目录 `ts-osbench-qwen202-native150.GbkFwrXz` 的 `plan.json` SHA-256 为 `c039be2d077db8d80b474668a2f3bf8722e686380ed9fe7445f57fe76728aa5f`，`run.py` 为 `4323a6a5316e0153729f5966867ba0e818060f84b0f69dee4373934a84dba999`。两项均使用公开开发题单，统一预设、旧版及实验选配按各自冻结配置结算。独立留出继续封存。
 
 #### 2.0.2 统一预设的 FactCon 三项原生复验
@@ -441,11 +443,21 @@ FactCon 32K 单跳、262K 单跳及 262K 多跳各用原冻结公开开发池的
 
 FactCon 32K 单跳已独立复判冻结题序前 **10/100** 题。**10/10** 对共同有效，TypeScript `1437923` 的 SubEM **8/10（80.00%）**，同批原生 agentmemory **7/10（70.00%）**，差 **+10.00** 个百分点（2 胜、7 平、1 负）。**20** 份实际作答请求逐字匹配官方模板及各臂证据，独立复算 **20** 项原生判分，新增模型调用 **0**。回执 `ts-qwen202-native-prefix10-mab.zU2ojb9c/factcon-sh32k/verified.json` SHA-256 为 `356442fe3269a65bd8e0d6716529c311987a67e3330427e0eb672bb0c6e7f74b`。
 
+FactCon 32K 单跳复判扩展至前 **25/100** 题，原 **10** 份快照和原始作答回执逐项一致。**25/25** 对共同有效，TypeScript `1437923` **23/25（92.00%）**、同批原生 agentmemory **20/25（80.00%）**，差 **+12.00** 个百分点（4 胜、20 平、1 负）。**50** 份实际作答请求逐字匹配原生模板与证据，**50** 项 SubEM 判分复算一致，新增模型调用 **0**。回执 `ts-qwen202-native-prefix25-mab.RN01pYav/factcon-sh32k/verified.json` SHA-256 为 `b31fcd47fca03931ee19eaca5734da9dda91a70f2e1208d566b0a8af1f0035db`。
+
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 
 DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `1437923` 使用同一 `2.0.2` 冻结装配，两臂从空状态运行，主对照为原生 SkillNudge + streamICL。预检核对了官方题单、运行器、工具适配、MySQL **8.0.44** 的原镜像、原生提示、共享辅助模型与生成限流，新增模型调用 **0**。已进入评分，随后逐题重放双臂动作和官方判分。目录 `ts-dbbench-qwen202-native151.OkgINFUQ` 的 `plan.json` SHA-256 为 `329b993a03a0a9bac2d463b763bc61a774ed9ed56ccceb3f5a8718e137c8ec7e`，`run.py` 为 `5acc448e01e0da3abf459e803e9e02767fa063481edab87ed4f528ac7017c450`。
 
 ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同环境原生 SkillNudge + streamICL。预检验证了官方工作进程、全部任务顺序、原生模型设置与共享辅助模型，新增模型调用 **0**。统一预设使用上面同一份冻结装配。控制器等待周期技能批次和其后排队的分布式技能轨迹实验均到达终态，再从空状态运行双臂并独立重放。目录 `ts-alfworld-qwen202-native120.ZgmtdGAb` 的 `plan.json` SHA-256 为 `a2f0c5ab104869c32c9881266221cc5a8b1a1bd3df132f39f2ecb3a563ee81a4`，`run.py` 为 `41af43c90f635da7150a888d8125534e0b9a71c0f3347da400294da89267fd85`。
+
+#### 2.0.2 统一预设的 PersonaMem-v2 原生复验
+
+冻结的 TypeScript `1437923` 复验 **118** 道公开开发题，每份历史各取一题。预检逐项对照历史开发计划的任务身份、题序、两臂作答顺序、官方输入协议和题单摘要。两臂均重新形成和作答，使用原生提示、官方准确率判分、同一模型和辅助服务。原生 MemOS OSS **2.0.36** 使用独立的 Qdrant **1.15.3** 和 Neo4j **5.26.6**，实测 worker 契约与历史批次逐项一致，生成限流身份更新为本轮在用的共享准入。
+
+评估器 `a987cb5` 增加 `--follow-generation-gate`。PersonaMem-v2 批次沿用单 worker 调度策略，通过共享目录申请生成名额，全局限额由原控制器管理。冻结清单核对 TypeScript SDK、VFS SDK 和候选工厂的 Git 树。评估套件在 24 通过 **175** 项测试，TypeScript 评估桥通过 **6** 项测试。已进入双臂配对，完成后使用原生评估器独立复判。历史批次继续按各自运行协议结算。
+
+回执目录 `ts-persona-qwen202-native118.shMf5nI6` 的 `frozen-development-plan.json` SHA-256 为 `66915e19703c499ccb065e01c67d62e82ca792a14f74f838335879b7dbb0ce6d`，`launch-plan.json` 为 `2f1da84d101a0be8b9554f958d74b720b7a2544506c1eaa81db6a0bfc659f8e9`，`worker-contract.json` 为 `a9a4d2fa70e52f9a08ddc97bde8903a5e19555b58c2c82fe0eabd8a4bc44ea7f`，`result/batch.plan.json` 为 `597bb4a089336bba10e674938d6e46d9f127ce17fcdb64511872acd846bb8d41`。
 
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
