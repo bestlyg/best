@@ -517,6 +517,8 @@ DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `143
 
 同题历史 `2.0.1` 在自己的原生批次为 **79/100 对 75/100**，分别记在各自批次。复判 `ts-dbbench-qwen202-prefix100.9lvStdSS/verified.json` SHA-256 为 `bddf8a309e4b3048a89b4da99db8173bf9332bf2e671ba45440421f24d2915e6`，同目录 `replayed.json` 为 `d41822bb621ee3f4ce080f595281cbd0eb1e78e181f0edf2011d4aa00962eb0e`，原始快照为 `7eb8e8657e955176f55aeaf68ac484f2366e7cce8c48d8678bd4929c5fa246e5`。
 
+DBBench 前 **109/151** 题已在原 **MySQL 8.0.44** 镜像独立复判，**109/109** 对共同有效。候选 TypeScript `1437923` 与同批原生 SkillNudge + streamICL 均为 **83/109（76.15%）**，差 **0.00** 个百分点（4 胜、101 平、4 负）。前 **100** 题的冻结协议、逐题轨迹及原生评分回执一致。新增复核 **18** 臂、**75** 次实际执行、**59** 份执行结果，新增模型调用 **0**。旧 `2.0.1` 的同题批次为 **86/109 对 82/109**，各自归档。目录 `ts-dbbench-qwen202-prefix109.MTsjhg0q` 的 `verified.json` SHA-256 为 `4ee1cbb61eddb424933a6b811d1ef0076f2c08c45ff5cb594936404cae6a11a2`，`replayed.json` 为 `5cceac862091ea13d38b8dfee545350784c8463a71889f2a9bff0f05711711ad`，快照为 `f0357460f489ebe2f88bbc78ae1199e9024a8d0794b9c895442bf65829320402`。
+
 ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同环境原生 SkillNudge + streamICL。预检验证了官方工作进程、全部任务顺序、原生模型设置与共享辅助模型，新增模型调用 **0**。统一预设使用上面同一份冻结装配。控制器等待周期技能批次和其后排队的分布式技能轨迹实验均到达终态，再从空状态运行双臂并独立重放。目录 `ts-alfworld-qwen202-native120.ZgmtdGAb` 的 `plan.json` SHA-256 为 `a2f0c5ab104869c32c9881266221cc5a8b1a1bd3df132f39f2ecb3a563ee81a4`，`run.py` 为 `41af43c90f635da7150a888d8125534e0b9a71c0f3347da400294da89267fd85`。
 
 #### 2.0.2 统一预设的 PersonaMem-v2 原生复验
@@ -1617,6 +1619,8 @@ TypeScript `e5edb7b1` 固定上述 **30** 道公开开发题，复放统一预�
 关闭思考试验的首组 **70** 已独立复判。原生评估器正常退出并保存 **7/7** 位旅行者的双臂回执。外层控制器在比对路径时退出，预期日志路径漏掉了组目录。续跑按首组原始回执所在的分片目录验证日志路径，其余协议字段逐项一致。TypeScript `aaf6190` 的 `qwen38-27b@2.0.1` 与同批原生 Hy-Memory 的官方 **PS、SPS、SR 均为 0.00%**，两臂各核验 **210** 次成功的工具调用响应，独立复算 **14** 次原生判分。复判新增模型调用 **0**，原始首组无须重新作答。
 
 首组原始 `group-70/shard-00/travel.json` 的 SHA-256 为 `2e23962137aa7986e32ccf83e557ec4080ba4da09ad6bc3c5f10a41d8222b333`。续跑 `ts-travel-thinking-disabled-native-continuation.oTSCcdl2/group-70-verified.json` 为 `1a87dc85660d2c19185707450d54a906ab4aa545e5ec5638a22b72c69a60d634`，同目录 `plan.json` 为 `3ab4b310162529edfe9db9290469cd4f5358c6e758d7b18ca4f61ee9206fbac0`。续跑按原题序进入组 **137**，剩余 **19** 组继续结算。
+
+关闭思考批次已核对原题序前 **4/20** 组（70、137、244、237）。**3/4** 组、**21/29** 位旅行者共同有效。候选与同批原生 Hy-Memory 的等组 **SPS 为 8.33% 对 0.00%**（**+8.33** 个百分点，1 胜、2 平、0 负），**PS、SR 均为 0.00%**。组 **137** 的 SPS 为 **25.00% 对 0.00%**，其余有效组逐项为 0。组 **237** 无共同有效配对。核对 **42** 项原生判分，新增模型调用 **0**。`completed.json` 前四组的观察摘要为 `45f39e4cf1cc7fbd5cd25930138cc3277800af1e1d68da2cb0a57c036165d2ab`，组 **137**、**244** 的独立回执摘要分别为 `4b90bd1eb48d853c5c923ba8a7ee0c1c544d40b407c7bdd9872e630cfb86c146` 和 `42080a0b6a0562a9c579576efd748476a2b83d085e4a6dd14df5abf15dd4cf45`。
 
 组 **85** 的首轮原生补跑退出码为 **1**，**0/1** 组共同有效。原生 Hy-Memory 的 **7** 份网关收件有 **4** 份验证通过，另两次为空 `length`、一次为空 `stop`。最后同一出站请求的两次尝试分别为空 `length` 和空 `stop`，本组未产生可配对原生轨迹。隔离队列已接续组 **96**。`ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-85/first/shard-04/travel.json` SHA-256 为 `b49fc9589c2bf0ab508121408193240e6082f0679be3c498a3738f749331f1dc`，同分片 `travel-native-logs/hy-memory-gateway.jsonl` 为 `5355b053b8d58f7b6a4ae2810e68e548e433366484bcd8d3e615e399c20d9447`。
 
