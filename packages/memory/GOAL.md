@@ -76,6 +76,8 @@
 
 - Cachly 的公开 CPU 评估镜像及六份固定模型资产已通过发布摘要核对。LoCoMo 首份完整公开开发历史的 **5/5** 道冻结查询已完成原生检索并进入同模型双臂评分。LongMemEval-S 前 **3** 份历史已启动原生检索，待验证检索回执后进入双臂评分。[发布证据及比较范围](benchmarks/sota-reference.md#cachly-原生评估包)
 
+- LongMemEval-S 的 AI-Memory-Book 原生 CPU 检索先导已完成冻结开发序列前 **3/3** 份独立历史。核对全部 **146** 个会话、**1,504** 个原始消息、检索返回的片段原文与日期、用户隔离和删除。使用发布版原生检索、关闭其专用 reader，新增作答与判分调用为 **0**。TypeScript `1437923` 的 **3** 对同 Qwen 原生双臂评分已通过候选归档与检索核验并进入评分。Maasv **91.20%** 的榜单版仍缺可部署后端。 [AI-Memory-Book 复验](benchmarks/sota-reference.md#ai-memory-book-原生检索配对) · [Maasv 原生运行说明](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/maasv.md)
+
 ## 私有化部署与延迟边界
 
 以客户私有化部署为主要场景。后台形成、反思、聚合和索引优先追求记忆质量，允许充分使用模型、Token 和交叉验证。查询理解、召回、重排、补查及上下文组装属于在线请求路径，持续看 P50、P95、P99、首 Token 及端到端延迟。优先把可复用计算前置，隔离在线与后台资源，同时保证更新、撤回及索引偏移的一致性。模型调用成本单独记录，选型以实际效果、泛化和在线体验为依据。

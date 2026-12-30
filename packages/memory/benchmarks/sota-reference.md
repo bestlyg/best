@@ -1253,6 +1253,20 @@ LoCoMo 已完成首份完整公开开发历史 `conv-26` 的写入和 **5/5** �
 
 LoCoMo 评分计划 `ts-cachly-pilot-paired-locomo.EiYtCqXf/scoring/plan.json` 的 SHA-256 为 `13d9ea5faeadb66f86afe6abf586f6304acc290fea7c951c3c695a748f76c02f`。LongMemEval-S 的独立评分控制器 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ` 已启动并等待原生检索回执。两项使用现有共享生成限流。
 
+### AI-Memory-Book 原生检索配对
+
+OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
+
+24 上使用固定发布源 `405299b978c5a01f7e6eb62ad494e5d9472fb59c`、OmniMemEval 原生写入与检索适配器 `b591065cf6190d63f1a13808dc0a0b942b3cbafc`、Python **3.12.13** 与 SQLite **3.53.1** 运行。保留发布包的 `top_k = 2000` 与 **58,000 字节**历史预算，关闭专用 reader。冻结开发题单原序前 **3** 份独立历史均从空库完成原生写入、查询和删除，未调用生成模型。输出逐条验证由当前授权历史的原始消息及时间组成。
+
+| 开发位置 | 已写入会话 | 已写入消息 | 原生检索保留消息 | 历史正文预算用量 |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 46 | 470 | 198 | 57,946 字节 |
+| 2 | 49 | 515 | 201 | 57,944 字节 |
+| 3 | 51 | 519 | 115 | 58,000 字节 |
+
+`ts-longmemeval-aimemorybook-native-preflight.QYiBSUgp/verified.json` 的 SHA-256 为 `84c1b049bbd7fee19750fea301863ef19767b8b4a579a6f1707d6d96b2d479c2`，同目录 `plan.json` 为 `d484103e31c93819c9b131a22f8d03a5e882d5f687caa6d2401981f68804fc50`。配对控制器已核对 **3/3** 份 BestMemory 冻结候选归档、题序和两侧入模摘要，预检生成调用为 **0**。`ts-longmemeval-aimemorybook-native-pilot.xw9If7Wx/scoring/plan.json` 的 SHA-256 为 `61541e9e4621ffe66ffc6feafbca71e7b25809faba72cd94bc2ea4a82d13e367`，已进入双臂评分。BestMemory 使用 TypeScript `1437923` 的统一预设 `2.0.2` 及 **48,000 字符、160** 条候选上限。两侧共用 Qwen、冻结的原生提示和裁判协议及共享生成限流。先导分数按实际入模与独立复判结算，最终留出封存。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
