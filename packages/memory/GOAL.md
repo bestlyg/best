@@ -34,9 +34,9 @@
 
 - `2.0.2` 的 EventQA 原生复验已独立复判 **50/500** 题，核对两臂 **100** 份实际请求与官方模板及各臂上下文逐字一致。**50/50** 对共同有效，TypeScript `1437923` **43/50（86.00%）**，同批原生 MemOS OSS **40/50（80.00%）**，差 **+6.00** 个百分点（8 胜、37 平、5 负）。全量评分继续运行。[原生请求与判分核验](benchmarks/monorepo-migration.md#202-统一预设的-eventqa-和-osbench-原生复验)
 
-- `2.0.2` 的 FactCon 三项全量原生复验已完成零模型调用预检。32K 单跳、262K 单跳和 262K 多跳各 **100** 道冻结公开开发题，全部使用同一预设，两臂从空状态重新形成并作答。首项已进入评分，对照为同环境原生 agentmemory。[FactCon 三项原生复验](benchmarks/monorepo-migration.md#202-统一预设的-factcon-三项原生复验)
+- `2.0.2` 的 FactCon 三项全量原生复验已完成零模型调用预检。32K 单跳、262K 单跳和 262K 多跳各 **100** 道冻结公开开发题，全部使用同一预设，两臂从空状态重新形成并作答。32K 单跳前 **10/100** 题已独立复判，**10/10** 对有效，TypeScript `1437923` **8/10**、同批原生 agentmemory **7/10**（**+10.00** 个百分点，2 胜、7 平、1 负）。[FactCon 三项原生复验](benchmarks/monorepo-migration.md#202-统一预设的-factcon-三项原生复验)
 
-- `2.0.2` 的 ReDial 全量复验已核验 **200/200** 条原生 MemOS OSS 检索，预检零新增模型调用。候选从空状态写入，两臂沿用原生提示与官方 Recall@5，已开始作答。[ReDial 统一预设原生配对](benchmarks/memoryagentbench-redial-transfer-report.md#202-统一预设的-redial-原生配对)
+- `2.0.2` 的 ReDial 全量复验已核验 **200/200** 条原生 MemOS OSS 检索，预检零新增模型调用。前 **10/200** 题已独立复判，**10/10** 对共同有效。TypeScript `1437923` 与同批原生 MemOS OSS 的官方 Recall@5 均为 **10.00%**，逐题持平（**0.00** 个百分点）。[ReDial 统一预设原生配对](benchmarks/memoryagentbench-redial-transfer-report.md#202-统一预设的-redial-原生配对)
 
 - `2.0.2` 的 DBBench **151** 题对原生 SkillNudge + streamICL 已进入评分。ALFWorld **120** 局已通过原生工作进程和完整题序预检，等待两条现有 ALFWorld 批次结束。两项使用同一冻结预设，预检均为零模型调用。[DBBench 与 ALFWorld 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-dbbench-和-alfworld-原生复验)
 

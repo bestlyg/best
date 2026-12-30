@@ -439,6 +439,8 @@ FactCon 32K 单跳、262K 单跳及 262K 多跳各用原冻结公开开发池的
 
 目录 `ts-factcon-qwen202-native300.HlLeDX70` 的 `plan.json` SHA-256 为 `fe389eafcab995691e4459e9ecdd3b066711c81abc3a9030bd25f9a1dae6a3a4`，`run.py` 为 `0c26922a42cce5562393bc0403cfd4ed330b01112c00ad340b743d650eba8fcd`。三项分别结算。单跳 262K 和多跳 262K 的冻结题位置摘要相同，两项的官方任务配置独立核验。
 
+FactCon 32K 单跳已独立复判冻结题序前 **10/100** 题。**10/10** 对共同有效，TypeScript `1437923` 的 SubEM **8/10（80.00%）**，同批原生 agentmemory **7/10（70.00%）**，差 **+10.00** 个百分点（2 胜、7 平、1 负）。**20** 份实际作答请求逐字匹配官方模板及各臂证据，独立复算 **20** 项原生判分，新增模型调用 **0**。回执 `ts-qwen202-native-prefix10-mab.zU2ojb9c/factcon-sh32k/verified.json` SHA-256 为 `356442fe3269a65bd8e0d6716529c311987a67e3330427e0eb672bb0c6e7f74b`。
+
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 
 DBBench 按 `2026-W53` 原公开开发题序复验 **151** 题。TypeScript `1437923` 使用同一 `2.0.2` 冻结装配，两臂从空状态运行，主对照为原生 SkillNudge + streamICL。预检核对了官方题单、运行器、工具适配、MySQL **8.0.44** 的原镜像、原生提示、共享辅助模型与生成限流，新增模型调用 **0**。已进入评分，随后逐题重放双臂动作和官方判分。目录 `ts-dbbench-qwen202-native151.OkgINFUQ` 的 `plan.json` SHA-256 为 `329b993a03a0a9bac2d463b763bc61a774ed9ed56ccceb3f5a8718e137c8ec7e`，`run.py` 为 `5acc448e01e0da3abf459e803e9e02767fa063481edab87ed4f528ac7017c450`。
