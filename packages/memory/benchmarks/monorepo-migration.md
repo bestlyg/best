@@ -1587,6 +1587,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 复算目录 `ts-osbench-source-cap-delivery37.YS7BX1uK` 的 `verified.json` SHA-256 为 `29dad0b9cc130754158dc64e933152443e17580b017d3168330f799aed73aa72`，逐题数值 `measurements.json` 为 `6645ad50e51d3795d1b1499f26dcea583e585244f514500df54ec8ba849c4148`，新增模型调用为 **0**。
 
+原文条数上限 **12** 的全量配对独立复判至 **50/150** 题。前 **37** 份回执逐条一致，新增 **13** 题均有效，重放 **26** 条轨迹和 **94** 次动作，模型调用为 **0**。**50/50** 对有效，TypeScript **47/50（94.00%）**、同批原生 SkillNudge + streamICL **48/50（96.00%）**（**−2.00** 个百分点，0 胜、49 平、1 负）。与同题默认批次比较，两批候选逐题同分，两批原生对照也逐题同分。用量复算仍为此前的 **37** 题前缀。
+
+`ts-osbench-source-limit-full-prefix50.DSdQ5nMS` 的 `verified.json` SHA-256 为 `d7dd8fa704a816a6c92587d31f47115c2d19bc60c8893dd3e1ebbd9c6cab28be`，同目录 `os-snapshot.json` 为 `5713c1c2fdfc3052a1883bb9be32cd9560389b00cfda944eacb165b4e999e973`，`paired-comparison.json` 为 `0c57cd5152fc4ceff32c8536a2731f8dafc3461110df72600c07ae5b5b875bd3`。
+
 #### 在样例替换后限制背景原文
 
 TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`，在完成样例替换后按原顺序限制普通原文，保留派生记忆、原子交付组与仅本次请求可用的证据。用实际位置重新核对渲染预算。新选项需显式启用。
@@ -1949,6 +1953,8 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **36–45** 题的两批原生 MemOS OSS 检索共 **10/10** 条已核对冻结题序、实际出站查询摘要和共享生成限流。按原顺序逐题等待候选归档，并沿用原生双臂作答和离线复判。控制器已进入第 **36** 题候选归档等待，`ts-longmemeval-36-45-ready.f7XQc81l/plan.json` SHA-256 为 `34565f220c86f30174887b5d8fef700b062a7f9027db56730607c850801ca125`。
 
 第 **36** 题已新增至原冻结候选归档，累计 **34/120** 份闭合历史。与第 **35** 题预检快照核对，之前 **33** 行逐条一致。实际候选入模正文和同题原生 MemOS OSS 检索通过原评分器的离线预检，**1/1** 对就绪，新增模型调用 **0** 次。候选快照 SHA-256 为 `262bbe75f3fbcaf2dabab609996736650f7975f50a31fad6d3524fed150e4906`，预检回执 `ts-longmemeval-position36-offline-preflight.v6k5Siq6/position-36/verified.json` 为 `3a89c634c9daea4b9c2012428bcbe6fe5622365400e0c43067e39e366812180f`。原控制器继续按原题序评分。
+
+第 **37、38** 题已由原冻结队列完成归档，累计 **36/120** 份闭合历史。前 **34** 行与第 **36** 题的独立快照逐条一致。沿用原冻结候选和 **36–40** 题原生 MemOS OSS 检索，用同一评分器核对两题的实际入模及原生检索，**2/2** 对就绪，新增模型调用 **0**。候选快照 SHA-256 为 `e0d6ef325d49377ca70fc5992e211567f5c3d88df859ac1bf1b9309ad85840b2`。`ts-longmemeval-37-38-offline-preflight.DOWxHe5I/positions-37-38/verified.json` 的 SHA-256 为 `bfc69d58be85e064155e840ddea2c8093e6e5eab06f6581e358b1dc7e59afd47`。原生评分仍由既有控制器执行。
 
 标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。 按仓库说明补齐评估依赖并构建 TypeScript 后，在 `46f91ed` 的隔离工作树运行完整离线评估协议测试，**290** 项测试及 **32** 项子测试全部通过。
 
