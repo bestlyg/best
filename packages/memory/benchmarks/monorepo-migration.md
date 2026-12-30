@@ -1061,6 +1061,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 组 **222** 首轮 **0/7** 对有效。TypeScript 已完成作答并保存检查点；原生 Hy-Memory 对同一请求先后返回空 `length` 和空 `stop`。已核对首轮的冻结协议和两次请求摘要。控制器已进入对照续跑阶段，载入首轮候选检查点。原始目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-222/first` 的分片 `travel.json` SHA-256 为 `62e1d7112c2d6345579f97bea84ea8fa7ab183cf3a03e38994cdc56cde1676ad`，`candidate-arm.json` 为 `79bf7be1528ee10ecf035d657c2881a6ef8b55fb51c982a562c089a59b5c9aa8`，Hy-Memory 网关日志为 `45350476f83eca3a624ab7eb731c70612f1c717e5b0b5d6e069f974eeac14539`。
 
+组 **160** 同样以 **0/8** 对结束，两次原生运行均退出码 **1**。两次评估协议分别与冻结首轮、续跑计划逐字段一致。TypeScript 候选复用同一 **17** 条已核验的生成回执，候选装配与辅助模型回执一致。Hy-Memory 首跑 **9** 次调用、续跑 **23** 次调用，分别 **6** 次与 **18** 次响应核验成功，两次各记录 **3** 次无可见正文或工具调用的 `length`。两次终止的请求摘要不同。该组仍无可计分原生配对，队列已进入组 **176**。原始目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-160` 下，`first/shard-14/travel.json` SHA-256 为 `05756d0bc980ea1177a92b3d91f4a56c451e8830d9bdfcf0718c66f5f41cf2f1`，`resume-control/shard-14/travel.json` 为 `e5c557b3d721a4937167c6f8591bc9b89bde2a16149b5e183829d6cad86b4f11`。
+
 组 **222** 对照续跑的候选网关收件逐字一致。原生 Hy-Memory 对同一请求先后两次返回空 `length`，该组最终 **0/7** 对有效。续跑分片 `travel.json` 的 SHA-256 为 `c22df668024994f9f89eab675965aa63f7859fb286ceb4b71ff097e1afb384e7`，原生对照网关日志为 `562b32715f645b48d86d3ea78f4c22dc47a4dc5f9bae839bd3c4582f5dfda97a`。
 
 #### Travel 两臂关闭 Agent 思考的完整开发试验
@@ -2075,6 +2077,10 @@ TypeScript `0bddfe7` 修复模型生成事实和事件时写入原文引用的�
 第 **39、40** 题已独立复判，**2/2** 对均为双对。目录 `ts-longmemeval-36-45-ready.f7XQc81l` 下，两个位置的 `independent-native.json` SHA-256 依次为 `a742c1dcf297b099c25b7b17f330efdde14274d960f2476cf0ace610607508b6`、`2104f8d7caacd3f8c57b3ec1c7134146f384ff5dcec3c981f6c6910390692cf1`。累计 **23** 份原生配对回执覆盖 **37/120** 个位置、**36** 对共同有效，TypeScript `950d17e` **32/36（88.89%）**、同期原生 MemOS OSS **28/36（77.78%）**（**+11.11** 个百分点，5 胜、30 平、1 负）。此前 **21** 份回执和逐题结果保持一致，总账核验 **72** 份作答交换，新增模型调用为 **0**。目录 `ts-longmemeval-frozen-coverage-after40.k336dgAv` 的 `verified.json` SHA-256 为 `09c535b00b05bc093474c54aa9a54bd8d9da34475d5e936ee6b33ef0478e76c2`，`audit.py` 为 `994698a473a80dba1a47682e6a51d2aa9a6762bbd5973c82eb6c08f3463f1a3b`。
 
 前十题的既有配对控制器已终止，原 **8** 道有效题有独立复判。位置 **9、10** 因原生检索错误列为排除，评分分母继续按两侧均有效计算。终态 `ts-longmemeval-first-ten-ready-pairs.q0rq5d78/verified.json` SHA-256 为 `57a5d631c0de16dfc012cc3029a4b2d93fb1d2d5e5c1b1fe00112bdb7085c8ba`。
+
+独立核对回执，隔离原生第 **9** 题的 **506** 条来源在写入前集合健康，写入后的存储探针记录集合 `red` 与优化器异常。第 **10** 题的 **467** 条计划来源在写入前即被同一探针拦截。Qdrant 日志记录 RocksDB 写入和刷盘均出现 `No file descriptors available`。原检索 `ts-longmemeval-native-first-ten-query-recovery-v2.Z7lvtEKp/prefetch/retrieval.json` SHA-256 为 `66049d3329bee3cc41b6753aba06d3037781359b1bf4051e19a8f1b7927899da`，同目录上一级的 `backends/qdrant.log` 为 `7f7b1c4f9f39bb789603b49387770677987be031e79cd3cadc1f474458f95819`。
+
+只对第 **9–10** 题启动新的隔离原生对照。Qdrant 子进程的文件描述符软上限设为 **65,536**，父进程实测仍为 **1,024**。补跑使用同版本 Qdrant、同一原生 MemOS OSS worker 契约、原模型与共享限流，以及已验证的前十题候选归档。已取得原生形成收件。新目录 `ts-longmemeval-native-09-10-nofile.SSb2GqnN` 的 `plan.json` SHA-256 为 `8debbcbd2925acf8a742236713f4ead59d5c3f2922e40f5954508c3ce8c496ba`，`qdrant-process-limit.json` 为 `a252a7464bf5c238d117f1ce3ef5ba9c5fed9f4b557d2c826eb15815c65e9633`，逐字相同的 `worker-contract.json` 为 `a0cb7e931102e324ff8ba4142d4ab463eba3cda4544bfb64aff1142d24726085`。
 
 标准对话评分入口新增显式历史检索复用模式。它按候选的冻结开发题序核对原始父分片和连续子区间，用已有校验器逐题核对实际出站查询、历史、存储与模型收件，并将父分片原始字节绑定到评分回执。使用与候选归档匹配的冻结读取器，`50091ca` 在 24 对第 **13、33** 题分别通过 **1/1** 对离线预检，保留原始分片摘要，未创建评分目录或调用模型。`ts-longmemeval-legacy-slice-frozen-reader.1JLAgzTo/position-13.json` 的 SHA-256 为 `d05ecf6d82cf12fa18df1e19687fa6cc1d8dd2a2721d3be1b2d766ff5cc464aa`，`position-33.json` 为 `428ae1af5d43c225d822e4d60b0e25a9e7a5ef855bc440683540c5f8b48f79d5`。 按仓库说明补齐评估依赖并构建 TypeScript 后，在 `46f91ed` 的隔离工作树运行完整离线评估协议测试，**290** 项测试及 **32** 项子测试全部通过。
 
