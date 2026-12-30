@@ -6,8 +6,15 @@ from hashlib import file_digest, sha256
 from pathlib import Path
 import shutil
 import sqlite3
+from tempfile import TemporaryDirectory
 
 from product_baseline import fingerprint
+
+
+SDK_DATABASES = {
+    "python": ("memory.sqlite3", "vectors.sqlite3"),
+    "typescript": ("memory.node.sqlite3", "vectors.node.sqlite3"),
+}
 
 
 def tree_digest(root):
@@ -27,9 +34,25 @@ def tree_digest(root):
 
 
 @cache
-def writer_code():
-    """允许修改只读排序和组装实现。其他 SDK 源码变化均要求重新冷启动。"""
-    root = Path(__file__).resolve().parents[1] / "src/best_memory"
+def writer_code(runtime="python"):
+    """绑定候选运行时源码，保留 Python 只读排序和组装的历史豁免。"""
+    package = Path(__file__).resolve().parents[1]
+    if runtime == "typescript":
+        packages = package.parent
+        sources = {}
+        for component in ("memory", "vfs"):
+            root = packages / component / "typescript/src"
+            files = sorted(root.rglob("*.mts"))
+            if not files:
+                raise ValueError(f"Missing TypeScript snapshot writer sources: {root}")
+            for path in files:
+                sources[str(path.relative_to(packages))] = sha256(path.read_bytes()).hexdigest()
+        return fingerprint(sources)
+    if runtime != "python":
+        raise ValueError(f"Unsupported snapshot runtime: {runtime}")
+    root = package / "python/src/best_memory"
+    if not root.is_dir():
+        root = package / "src/best_memory"
     return fingerprint({str(path.relative_to(root)): sha256(path.read_bytes()).hexdigest()
                         for path in root.rglob("*.py") if str(path.relative_to(root)) not in
                         ("plugins/retrieval/ranking.py", "plugins/retrieval/composition.py")})
@@ -39,7 +62,8 @@ def formation_identity(assembly):
     if assembly["scheduled_processors"]:
         raise ValueError("Scheduled processors cannot be frozen during a live evaluation")
     bindings = [b for b in assembly["bindings"] if b["port"] not in ("ranker", "composer")]
-    return fingerprint([writer_code(), dict(assembly, bindings=bindings)])
+    runtime = assembly.get("engine_runtime", "python")
+    return fingerprint([writer_code(runtime), dict(assembly, bindings=bindings)])
 
 
 def snapshot_root(receipt, case, side):
@@ -50,15 +74,29 @@ def freeze_sdk(receipt, case, directory, assembly):
     """用 SQLite 在线备份捕获已提交的 WAL，同时保存正文文件。"""
     identity = formation_identity(assembly)
     target = snapshot_root(receipt, case, "sdk")
-    target.mkdir(parents=True, mode=0o700)
-    for name in ("memory.sqlite3", "vectors.sqlite3"):
-        uri = (directory / name).resolve().as_uri() + "?mode=ro"
-        with closing(sqlite3.connect(uri, uri=True)) as src, closing(sqlite3.connect(target / name)) as dst:
-            src.backup(dst)
-    bodies = directory / "bodies"
-    if bodies.is_dir():
-        shutil.copytree(bodies, target / "bodies", symlinks=True)
-    return {"sha256": tree_digest(target), "writer": identity}
+    if target.resolve() != target.absolute():
+        raise ValueError("Expected a local snapshot directory")
+    if target.exists() or target.is_symlink():
+        raise FileExistsError(target)
+    databases = SDK_DATABASES[assembly.get("engine_runtime", "python")]
+    target.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+    with TemporaryDirectory(dir=target.parent, prefix=".sdk-") as temporary:
+        staging = Path(temporary).resolve()
+        for name in databases:
+            database = directory / name
+            if database.is_symlink():
+                raise ValueError(f"Unexpected link in SDK storage: {name}")
+            uri = database.resolve().as_uri() + "?mode=ro"
+            with closing(sqlite3.connect(uri, uri=True)) as src, closing(sqlite3.connect(staging / name)) as dst:
+                src.backup(dst)
+        bodies = directory / "bodies"
+        if bodies.is_symlink():
+            raise ValueError("Unexpected link in SDK storage: bodies")
+        if bodies.is_dir():
+            shutil.copytree(bodies, staging / "bodies", symlinks=True)
+        digest = tree_digest(staging)
+        staging.rename(target)
+    return {"sha256": digest, "writer": identity}
 
 
 def restore_tree(receipt, case, side, expected, directory):

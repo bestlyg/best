@@ -389,7 +389,7 @@ PYTHONPATH="python/src:../vfs/python/src:benchmarks:$B/omni-deps" \
 早期 LongMemEval-S 分片若保留原始候选回执摘要、实际出站查询、原生存储与模型收件，可以把完整的检索分片原件交给评分入口。使用 `--prefetched-retrieval`、`--reuse-prefetched-retrieval`、`--reuse-legacy-prefetched-retrieval` 和 `--require-query-provenance`，再以 `--history-offset` 和 `--count` 指定该分片内已闭合的连续历史。入口按冻结开发题序核验父分片，核对数据、模型、预算、共享准入和实际检索，将原始文件字节与评分回执绑定。先加 `--check-prefetched-retrieval` 做离线预检。在线配对与离线复判沿用相同参数，双方重新作答及判分。
 
 
-要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一候选配置、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
+要复用形成结果，可在上述归档命令追加 `--save-snapshots`。首次召回前封存 SQLite、正文和向量库，使用候选运行时的存储文件名（TypeScript 为 `memory.node.sqlite3`、`vectors.node.sqlite3`，Python 为 `memory.sqlite3`、`vectors.sqlite3`）。快照完成且每题通过归档核验后，用同一命令、同一题单和配置追加 `--compare-from "$CANDIDATE_ARCHIVE"`，将 `--output` 改为新的目录，并省去 `--save-snapshots`。两轮在同一评估机运行，使用同一冻结候选版本和装配、辅助模型、准入目录和预算。复跑从副本进行真实召回，沿用原形成记录的摘要。本轮形成调用数为零，原生核验会检查。答题和判分仍由后续原生配对入口负责。若需要改变形成策略，应先用新配置重新生成快照。
 
 24 上用 `ecd000a` 从统一入口跑通两轮同配置合成对话。首次准备实际完成 2 次 Qwen 形成请求，恢复轮为 0 次。三份入模上下文、选材摘要及引用顺序逐项一致，两轮各核验 3 次真实 alime 重排，答题和判分调用均为 0。两轮 CLI 墙钟分别为 27.19 秒和 17.70 秒，包含环境预检和共享网关等待。评估测试 119 项通过。回执在 `phase1-frozen-winners-X21K24gP/native-formation-snapshot-cli-6PRO29Pb/verified.json`，SHA-256 为 `eb68a237a7012539041c6456b9dc587093e5d71484562d962549a060c5ae4229`。
 

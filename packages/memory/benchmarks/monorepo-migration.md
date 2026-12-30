@@ -2500,6 +2500,14 @@ LongMemEval-S 现可在 120 题候选归档尚未全部完成时，按原冻结�
 
 回执目录 `ts-dialogue-formation-transport-audit.DUXVJGpV` 的 `verified.json` SHA-256 为 `691b3f0c7e70abcf831ef0e53ff2e28d869c60fdf3741ca1ea7c5f70368715a4`，`audit.py` 为 `853d401fbfe6384934870a9792012c6b8e7941feccb94f311cec86210c94428e`。同时保存两份仅含历史与请求摘要、传输状态的复算输入，LongMemEval-S SHA-256 为 `a08e1d7ea22aa8777cd0cd7f07b4b6332df00828049a0cc0855339d3921e02e8`，LoCoMo 为 `19e80f0f008b9103c6e133094ccf0ef3970c20fb852a855f7d0a94860d6b80d3`。
 
+#### LongMemEval-S 跨版本形成核验
+
+24 只读比较 TypeScript `950d17e`（`2.0.1`）与 `1437923`（`2.0.2`）前 12 个冻结位置中均已完成的 **11** 份公开开发历史。两轮沿用同一 **120** 项题序、语料、模型、辅助服务、预算和共享准入。逐历史复核现有归档，新增模型调用为 **0**。
+
+两轮的 **5,455** 个原始来源版本一致，比较时排除写入时间。各自 **2,714** 次成功形成请求的摘要序列在 **11/11** 份历史上相同。派生版本分别为 **2,132** 和 **2,151** 个，其中 **1,983** 个按历史、层和正文摘要配对一致，排除版本标识与写入时间后，有 **1,932** 个完整存储记录一致。最终上下文逐字一致为 **0/11**。形成收件保留请求摘要及响应核验信息，用同一冻结配置显式封存存储才能复用该次形成。
+
+回执目录 `ts-longmemeval-cross-version-formation-audit.hEbqNsbR` 的 `verified.json` SHA-256 为 `1bd6c4575368c52baabf901b5d9f40d84ef29a91c59e35b54a6894b9b9fad96b`，`plan.json` 为 `cf6edb6f20f1be8edaf993113f0764042828d366ed0d403b31306554dc106f7f`。
+
 #### PersonaMem-v2 冻结 TypeScript 候选的归档读取恢复
 
 24 的 118 历史原生 MemOS OSS 配对首次在复核 TypeScript 入模数据时失败。评估器尝试打开 Python 文件名 `memory.sqlite3`，实际语义库是 `memory.node.sqlite3`。整轮尚无已签发共同有效配对。以候选冻结提交 `ecb9f19` 为父提交，在隔离分支的 `d1872c3` 仅更新原生归档读取器。TypeScript SDK、VFS、候选工厂和模型清单保持原冻结版本。

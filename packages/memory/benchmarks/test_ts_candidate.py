@@ -19,6 +19,7 @@ import configured_candidate as candidate
 from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, WaitFor
 from best_memory.plugins.experience.feedback import ExecutionFeedback
 from best_memory.ports import EmbeddingModel, PairScorer
+from formation_snapshot import formation_identity, freeze_sdk, restore_tree, snapshot_root, tree_digest
 from generation_gate import GenerationGate
 from ts_candidate import TsBestMemoryApp
 
@@ -77,6 +78,47 @@ class _FakeModel:
 
 
 class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_typescript_formation_snapshot_restores_without_model_formation(self) -> None:
+        space = SpaceRef("evaluation", "snapshot")
+        access = AccessContext("evaluation", "snapshot", frozenset({space}), frozenset({space}))
+        query = "What does project aurora release use?"
+        source = Source(
+            ref=SourceRef(space, "inline", "turn-1", "1"),
+            locator={"session": "s1", "ordinal": 0},
+            speaker="user",
+            occurred_at=datetime(2026, 12, 28, 3, 0, tzinfo=UTC),
+            text="Project aurora release uses pnpm run test:memory for verification.",
+        )
+        with tempfile.TemporaryDirectory(prefix="ts-formation-snapshot-") as directory:
+            root = Path(directory).resolve()
+            receipt = root / "archive.json"
+            settings = {"packages_root": MEMORY_ROOT.parent, "preset": "qwen38-27b",
+                        "embedding": _FakeEmbeddingAndScorer(), "host_ranker": True}
+            cold_model = _FakeModel()
+            async with TsBestMemoryApp(**settings, storage_root=root / "cold", model=cold_model) as cold:
+                formed = await cold.engine.observe(access, space, [source], wait_for=WaitFor.INDEXED)
+                self.assertTrue(any(isinstance(item.ref, MemoryRef) for item in formed))
+                self.assertGreater(cold_model.calls, 0)
+                saved = freeze_sdk(receipt, space.space_id, root / "cold", cold.assembly)
+                expected = await cold.engine.recall(access, query, budget=8000, limit=10)
+                self.assertTrue(expected)
+                with self.assertRaises(FileExistsError):
+                    freeze_sdk(receipt, space.space_id, root / "cold", cold.assembly)
+
+            snapshot = snapshot_root(receipt, space.space_id, "sdk")
+            self.assertTrue((snapshot / "memory.node.sqlite3").is_file())
+            self.assertTrue((snapshot / "vectors.node.sqlite3").is_file())
+            restored = root / "restored"
+            restore_tree(receipt, space.space_id, "sdk", saved["sha256"], restored)
+            replay_model = _FakeModel()
+            async with TsBestMemoryApp(**settings, storage_root=restored, model=replay_model) as app:
+                self.assertEqual(formation_identity(app.assembly), saved["writer"])
+                hits = await app.engine.recall(access, query, budget=8000, limit=10)
+                self.assertEqual([(h.ref, h.text, h.spans) for h in hits],
+                                 [(h.ref, h.text, h.spans) for h in expected])
+                self.assertEqual(replay_model.calls, 0)
+            self.assertEqual(tree_digest(snapshot), saved["sha256"])
+
     async def test_ts_bridge_preserves_unicode_line_and_paragraph_separators(self) -> None:
         space = SpaceRef("eval", "unicode-separators")
         access = AccessContext("eval", "user", frozenset({space}), frozenset({space}))
