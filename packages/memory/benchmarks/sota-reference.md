@@ -1233,6 +1233,8 @@ Cachly 发布 `cachly-aml-2026.12.28-booster28kb`，包括 Linux x86_64 压缩�
 
 24 已从官方发布加载 CPU 镜像，归档 SHA-256 与发布清单一致，Docker 镜像 ID 为 `sha256:b6c38f5cdc5512a4b8c8a2317bf76e1fea93fb7e4d0aa2d001c3c587d4911d32`。用原生适配器的隔离预检进程已启动，等待校验发布方固定的六份权重与分词器文件。24 直连模型仓库超时，改从本机下载并核验后传入评估目录。该预检使用合成输入验证写入、检索和删除，尚无基准分数。回执 `ts-cachly-native-public-smoke.wViwBebS/image-proof.json` SHA-256 为 `516c4ee835107a738ab66a786c5dc47a8ecbd467830dc691b97a782e310b1978`。
 
+BGE-M3 的两份 ONNX 文件和分词器已传入 24，并逐个通过发布配置的 SHA-256 校验。回执 `ts-cachly-native-public-smoke.wViwBebS/embedding-weights-verified.json` 的 SHA-256 为 `1679b48b7ef03d5bf0ba79fc885b5eafec4d736283b4d07c6d675424c841dff6`。原生运行预检继续等待重排器资产。
+
 用发布版 OmniMemEval `f3d8d35` 的原生写入入口与 Cachly 客户端离线生成 HTTP 请求，并校验冻结题序、数据摘要和时间字段。评估机的部分克隆缺少对象，预检从发布提交取得所缺原件，再按 Git 树中的对象摘要核对全部使用的源文件。用同一 `qwen38-27b@2.0.2` 候选冻结清单登记对照，原生查询沿用发布方的 `top_k = 20`。
 
 | 冻结公开开发集 | 独立历史 | 原生写入请求 | 原生消息 | 原生查询请求 |
