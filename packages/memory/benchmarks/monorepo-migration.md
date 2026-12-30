@@ -1246,6 +1246,10 @@ TypeScript 选配 `52f4c94` 在同一来源的高分交付区间已完整覆盖�
 
 汇总回执 `ts-infbench-character-frozen-prefix25.pYtwx4ME/verified.json` 的 SHA-256 为 `2ba586934283e152797869bedcabe23e306be9dc1d2ff6cb9a810f724f7d1ae9`。隔离批次 `ts-infbench-native-neo4j-recovery-24-30.Jcn7BMCx/pairing` 下 `question-024/independent-native.json` 为 `d091b30435b13ab3726cf43644b412cde530914148fb9598685621c125a04f40`，`question-025/independent-native.json` 为 `f11026617e0c76d89a5de51802a3a01c702e0032b498d9b45db4213cf4da762a`。
 
+第 **26** 题的隔离恢复已按原生协议独立复判，新增 **1/1** 对有效。TypeScript `274ff2e` 的官方 F1 为 **49.48%**，同批原生 MemOS OSS 为 **19.89%**，按未舍入分数差 **+29.60** 个百分点。累计 **26/100** 题，**26/26** 对共同有效，平均 F1 **30.79% 对 15.36%**（**+15.43** 个百分点，19 胜、0 平、7 负）。前 **25** 对回执逐项一致。第 **26** 题核对原始历史摘要、实际出站查询、隔离检索和模型判分，新增汇总模型调用 **0**。
+
+汇总回执 `ts-infbench-character-frozen-prefix26.nYFyWG4h/verified.json` 的 SHA-256 为 `d133ef8939816d7370b6366920d14c128c1ad0dcb2c1c205feeb4b7d8cdbe421`。独立原生判分 `ts-infbench-native-neo4j-recovery-24-30.Jcn7BMCx/pairing/question-026/independent-native.json` 的 SHA-256 为 `f2848f83b2785b6be49c434b9a0eb65f6f45117f1aa5df16a77a6938f5bf2cea`。
+
 #### InfBench 作答容量消融
 
 固定字符预算分组 `274ff2e` 的前 **25** 道公开开发题。两臂实际入模字符中位数分别为 **47,978** 和 **47,976**。在官方 **1,200** token 作答上限下，TypeScript 有 **20/25** 题返回 `length`，同批原生 MemOS OSS 有 **6/25** 题返回 `length`。逐题使用原摘要收件及原生检索快照重建 **50** 份实际作答请求，核验原生模板、完整正文和答题交互摘要，并使用已保存的裁判响应复算 **50** 项官方判分。新增模型调用 **0**。
