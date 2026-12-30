@@ -1300,12 +1300,16 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
     )
     .register(
       { pluginId: "relevant.section", port: "passage_filter", validate: passthrough },
-      (cfg) =>
-        new RelevantSectionFilter(opt<string>(cfg, "heading", "##"), {
+      (cfg) => {
+        const boundary = opt<"heading" | "paragraph">(cfg, "boundary", "heading");
+        const heading = opt<string | undefined>(cfg, "heading", boundary === "heading" ? "##" : undefined);
+        return new RelevantSectionFilter(heading, {
+          boundary,
           connectionIds: opt<string[] | undefined>(cfg, "connection_ids", undefined),
           maxSections: opt<number>(cfg, "max_sections", 1),
           scoring: opt<"presence" | "bm25">(cfg, "scoring", "presence"),
-        }),
+        });
+      },
     )
     .register(
       { pluginId: "json.fields", port: "passage_filter", validate: passthrough },

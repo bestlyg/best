@@ -243,14 +243,20 @@ export class RelevantSectionFilter implements PassageFilter {
   readonly scoring: "presence" | "bm25";
 
   constructor(
-    readonly heading: string,
+    readonly heading: string | undefined,
     options: {
       connectionIds?: readonly string[];
       maxSections?: number;
       scoring?: "presence" | "bm25";
+      boundary?: "heading" | "paragraph";
     } = {},
   ) {
-    requireSectionHeading(heading);
+    const boundary = options.boundary ?? "heading";
+    if (boundary === "heading") {
+      requireSectionHeading(heading ?? "");
+    } else if (boundary !== "paragraph" || heading !== undefined) {
+      throw new RangeError("Paragraph sections cannot specify a heading");
+    }
     this.maxSections = positive(options.maxSections ?? 1);
     this.scoring = options.scoring ?? "presence";
     if (this.scoring !== "presence" && this.scoring !== "bm25") {
@@ -269,6 +275,25 @@ export class RelevantSectionFilter implements PassageFilter {
     }
   }
 
+  private sectionStarts(text: string): number[] {
+    const starts: number[] = [];
+    if (this.heading !== undefined) {
+      if (text.startsWith(this.heading)) starts.push(0);
+      const marker = NL + this.heading;
+      for (let match = text.indexOf(marker); match >= 0; match = text.indexOf(marker, match + 1)) {
+        starts.push(match + 1);
+      }
+      return starts;
+    }
+    let start = 0;
+    for (const separator of text.matchAll(/\r?\n(?:[ \t]*\r?\n)+/g)) {
+      if (text.slice(start, separator.index).trim()) starts.push(start);
+      start = separator.index + separator[0].length;
+    }
+    if (text.slice(start).trim()) starts.push(start);
+    return starts;
+  }
+
   async select(
     query: string,
     passages: ReadonlyMap<string, PassageEntry>,
@@ -278,7 +303,6 @@ export class RelevantSectionFilter implements PassageFilter {
 
     const sections = new Map<string, { span: TextSpan; counts: Map<string, number>; length: number }[]>();
     const frequency = new Map<string, number>();
-    const marker = NL + this.heading;
     let sectionCount = 0;
     let sectionTerms = 0;
     for (const [key, { ref, chunks }] of passages) {
@@ -294,14 +318,7 @@ export class RelevantSectionFilter implements PassageFilter {
       }
 
       const text = chunk.text;
-      const starts = text.startsWith(this.heading) ? [0] : [];
-      for (
-        let match = text.indexOf(marker);
-        match >= 0;
-        match = text.indexOf(marker, match + 1)
-      ) {
-        starts.push(match + 1);
-      }
+      const starts = this.sectionStarts(text);
       if (starts.length < 2) continue;
       if (starts[0] > 0 && text.slice(0, starts[0]).trim()) starts.unshift(0);
 

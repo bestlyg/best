@@ -11,6 +11,7 @@ from statistics import median
 import json
 import re
 from types import MappingProxyType
+from typing import Literal
 
 from ...models import Ref, SourceRef, TextChunk, TextSpan
 from ...ports import Model, PairScorer, PassageFilter
@@ -192,14 +193,22 @@ class BeforeSectionFilter(PassageFilter):
 
 
 @dataclass(frozen=True, slots=True)
-class RelevantSectionConfig(SectionBoundary):
-    """限制单份来源参与预算分配的相关章节数，可按连接绑定格式。"""
+class RelevantSectionConfig:
+    """按标题前缀或空行划分章节，可沿用词覆盖或采用 BM25 排序。"""
 
+    heading: str | None = None
     connection_ids: tuple[str, ...] | None = None
     max_sections: int = 1
+    scoring: Literal["presence", "bm25"] = "presence"
+    boundary: Literal["heading", "paragraph"] = "heading"
 
     def __post_init__(self):
-        SectionBoundary.__post_init__(self)
+        if self.boundary == "heading":
+            SectionBoundary(self.heading or "")
+        elif self.boundary != "paragraph" or self.heading is not None:
+            raise ValueError("Paragraph sections cannot specify a heading")
+        if self.scoring not in ("presence", "bm25"):
+            raise ValueError("Unknown section scoring")
         if type(self.max_sections) is not int or self.max_sections < 1:
             raise ValueError("Expected a positive section limit")
         object.__setattr__(self, "connection_ids", _source_connections(self.connection_ids))
@@ -209,15 +218,30 @@ class RelevantSectionFilter(PassageFilter):
     """按查询词覆盖排序，将相关的完整章节提供给后续预算选择。"""
 
     def __init__(self, config: RelevantSectionConfig):
-        self.heading = re.compile("^" + re.escape(config.heading), re.MULTILINE)
+        self.heading = re.compile("^" + re.escape(config.heading), re.MULTILINE) if config.heading else None
+        self.scoring = config.scoring
         self.connection_ids = None if config.connection_ids is None else frozenset(config.connection_ids)
         self.max_sections = config.max_sections
+
+    def _starts(self, text):
+        if self.heading is not None:
+            return [match.start() for match in self.heading.finditer(text)]
+        starts = []
+        start = 0
+        for separator in re.finditer(r"\r?\n(?:[ \t]*\r?\n)+", text):
+            if text[start:separator.start()].strip():
+                starts.append(start)
+            start = separator.end()
+        if text[start:].strip():
+            starts.append(start)
+        return starts
 
     async def select(self, query, passages):
         query_terms = set(terms(query))
         if not query_terms:
             return None
-        sections: dict[Ref, list[tuple[TextSpan, set[str]]]] = {}
+        sections: dict[Ref, list[tuple[TextSpan, Counter[str], int]]] = {}
+        word_count = 0
         frequency: Counter[str] = Counter()
         for ref, chunks in passages.items():
             # 源连接由引用确定。跳过的记录也不参与章节词频统计。
@@ -225,10 +249,10 @@ class RelevantSectionFilter(PassageFilter):
                 not isinstance(ref, SourceRef) or ref.connection_id not in self.connection_ids
             ):
                 continue
-            if len(chunks) != 1 or not chunks[0].covers_source:
+            if len(chunks) != 1 or chunks[0].start_char != 0 or not chunks[0].covers_source:
                 continue
             text = chunks[0].text
-            starts = [match.start() for match in self.heading.finditer(text)]
+            starts = self._starts(text)
             if len(starts) < 2:
                 continue
             # 文首可能是前一段延续，保留它作为候选，区间只覆盖本来源的可见文本。
@@ -237,25 +261,37 @@ class RelevantSectionFilter(PassageFilter):
             parts = []
             for start, end in zip(starts, (*starts[1:], len(text)), strict=True):
                 span = TextSpan(start, end)
-                found = query_terms.intersection(terms(text, span=span))
-                frequency.update(found)
-                parts.append((span, found))
+                words = terms(text, span=span)
+                word_count += len(words)
+                found = Counter(term for term in words if term in query_terms)
+                frequency.update(found.keys())
+                parts.append((span, found, len(words)))
             sections[ref] = parts
         if not frequency:
             return None
         # 通用角色名在归档各节反复出现，权重由本次候选中的章节频率决定。
         total = sum(map(len, sections.values()))
         weights = {term: log1p((total - count + 0.5) / (count + 0.5)) for term, count in frequency.items()}
+        average_length = word_count / total
+
+        def relevance(part):
+            _, counts, length = part
+            if self.scoring == "presence":
+                return fsum(weights[term] for term in sorted(counts))
+            normalization = 1.5 * (0.25 + 0.75 * length / average_length)
+            return fsum(weights[term] * counts[term] * 2.5 / (counts[term] + normalization)
+                        for term in sorted(counts))
+
         selected = {}
         for ref, chunks in passages.items():
             if ref in sections:
                 ranked = nlargest(
                     self.max_sections,
                     (part for part in sections[ref] if part[1]),
-                    key=lambda part: fsum(weights[t] for t in sorted(part[1])),
+                    key=relevance,
                 )
                 if ranked:
-                    selected[ref] = tuple(span for span, _ in ranked)
+                    selected[ref] = tuple(span for span, _, _ in ranked)
                     continue
             spans = tuple(TextSpan(part.start_char, part.end_char) for part in chunks if part.text)
             if spans:

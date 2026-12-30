@@ -649,10 +649,18 @@ test("configured section selection retains original ranges and respects withdraw
 test("configured BM25 section scoring weighs term frequency and section length", async (t) => {
   const long = "Entry [old]\n🧭 beacon " + "background ".repeat(24) + "\n";
   const short = "Entry [new]\nbeacon beacon reviewed.\n";
-  const archive = source("ranked-sections", long + short);
-  for (const [scoring, expected, startChar] of [
-    [undefined, long, 0], ["bm25", short, long.length],
-  ]) {
+  const paragraphPrefix = "🧭 beacon " + "background ".repeat(24) + "\r\n \t\r\n";
+  const paragraph = "Beacon beacon reviewed.\r\n";
+  const scenarios = [
+    { text: long + short, options: { heading: "Entry [" }, expected: long, startChar: 0 },
+    { text: long + short, options: { heading: "Entry [", scoring: "bm25" }, expected: short, startChar: long.length },
+    {
+      text: paragraphPrefix + paragraph, options: { boundary: "paragraph", scoring: "bm25" },
+      expected: paragraph, startChar: paragraphPrefix.length,
+    },
+  ];
+  for (const { text, options, expected, startChar } of scenarios) {
+    const archive = source("ranked-sections", text);
     const base = defaultConfig();
     const app = await assemble({
       ...base,
@@ -663,7 +671,7 @@ test("configured BM25 section scoring weighs term frequency and section length",
         } : binding),
         {
           name: "selected_section", pluginId: "relevant.section",
-          options: { heading: "Entry [", ...(scoring ? { scoring } : {}) },
+          options,
         },
       ],
     });
@@ -672,6 +680,9 @@ test("configured BM25 section scoring weighs term frequency and section length",
     const [hit] = await app.engine.recall(grant, "beacon", 500);
     assert.equal(hit.text, expected);
     assert.deepEqual(hit.spans, [{ startChar, endChar: startChar + expected.length }]);
+    assert.deepEqual(await app.engine.recall(grant.narrow([]), "beacon", 500), []);
+    await app.engine.observe(grant, space, [withdraw(archive)]);
+    assert.deepEqual(await app.engine.recall(grant, "beacon", 500), []);
   }
 });
 

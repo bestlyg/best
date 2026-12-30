@@ -166,10 +166,17 @@ const sectionEntries = new Map(input.sectionDocs.map(({ id, connection, text, co
 const chosenSections = await new RelevantSectionFilter("Entry [", {
   connectionIds: ["inline"],
 }).select(input.sectionQuery, sectionEntries);
-const sectionTexts = Object.fromEntries([...chosenSections].map(([key, spans]) => {
-  const { ref, chunks: [{ text }] } = sectionEntries.get(key);
-  return [ref.sourceId, spans.map(({ startChar, endChar }) => text.slice(startChar, endChar))];
-}));
+function sectionText(spansByRef) {
+  return Object.fromEntries([...spansByRef].map(([key, spans]) => {
+    const { ref, chunks: [{ text }] } = sectionEntries.get(key);
+    return [ref.sourceId, spans.map(({ startChar, endChar }) => text.slice(startChar, endChar))];
+  }));
+}
+const sectionTexts = sectionText(chosenSections);
+const paragraphs = await new RelevantSectionFilter(undefined, {
+  boundary: "paragraph", scoring: "bm25",
+}).select("Beacon", sectionEntries);
+const paragraphTexts = sectionText(paragraphs);
 
 const jsonSpans = await new JsonFieldFilter(["a"]).select(
   "q",
@@ -244,6 +251,7 @@ console.log(
     features,
     beforeText,
     sectionTexts,
+    paragraphTexts,
     jsonText,
     resolvedExplicit,
     resolvedLatest,

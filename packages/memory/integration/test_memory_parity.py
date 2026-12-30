@@ -84,6 +84,13 @@ async def test_cross_language_registry_and_unified_v2_parity():
         {"id": "limited", "connection": "inline", "complete": False,
          "text": f"Entry [a]\n{common}\n{specific}"},
     ]
+    paragraph_match = "Beacon beacon verified.\r\n\r\n"
+    paragraph_doc = ("\r\n\r\nBeacon " + "background " * 24 + "\r\n \t\r\n"
+                     + paragraph_match + "Notes archived.")
+    section_docs.extend([
+        {"id": "paragraphs", "connection": "inline", "complete": True, "text": paragraph_doc},
+        {"id": "paragraphs-partial", "connection": "inline", "complete": False, "text": paragraph_doc},
+    ])
     payload = {
         "docs": docs,
         "sectionDocs": section_docs,
@@ -230,6 +237,16 @@ async def test_cross_language_registry_and_unified_v2_parity():
         assert py_section_texts["repeated"] == [f"Entry [0]\n{common}\n"]
         for document in section_docs[3:]:
             assert py_section_texts[document["id"]] == [document["text"]]
+
+        paragraph_filter = RelevantSectionFilter(RelevantSectionConfig(boundary="paragraph", scoring="bm25"))
+        paragraphs = await paragraph_filter.select("Beacon", py_section_inputs)
+        paragraph_texts = {
+            ref.source_id: [py_section_inputs[ref][0].text[span.start_char:span.end_char] for span in spans]
+            for ref, spans in paragraphs.items()
+        }
+        assert paragraph_texts == ts["paragraphTexts"]
+        assert paragraph_texts["paragraphs"] == [paragraph_match]
+        assert paragraph_texts["paragraphs-partial"] == [paragraph_doc]
 
         # 6. Fact conflict resolution & ActionExampleComposer
         r1 = MemoryRecord(
