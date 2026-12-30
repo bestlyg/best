@@ -1255,6 +1255,8 @@ LoCoMo 评分计划 `ts-cachly-pilot-paired-locomo.EiYtCqXf/scoring/plan.json` �
 
 LoCoMo 的原生 Cachly 先导 **5/5** 题均共同有效。TypeScript `1437923` 与同批 Cachly 均为 **5/5（100.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。独立复判核验 **10** 项原生作答交互及 **20** 份实际作答和裁判收件，新增模型调用 **0**。同目录 `scoring/verified.json` 的 SHA-256 为 `5e4a1ed9213534ec57d9acb9aa5a9cf286ecd06f5e80b363be0a58330b7c9fe0`，`scoring/native.json` 为 `4e2d8ed8b22b9d6f0c66d16978213334c2effe9ba2203957520a4e27d2cfd04a`。AI-Memory-Book 同题先导使用该批已核验的候选作答作为复用来源。
 
+LongMemEval-S 原序前 **3/3** 份独立公开历史的 Cachly 原生检索已完成。三份结果与 LoCoMo **5/5** 个查询共 **8/8** 份回执均逐文件核对题单摘要、入模正文和原生服务计数，检索及复核新增生成调用 **0**。完整验证回执 `ts-cachly-native-retrieval-pilot-v4.wQEczkge/verified.json` 的 SHA-256 为 `3e1dd3770cfc282b40e793b83463ba2ed44da08ee3b1482fbea63d153c3b7629`。 同题原生配对已在 24 进入评分，使用 TypeScript `1437923`、同一 Qwen 与原生提示，沿用 **8,192** 个作答 token 和 **512** 个裁判 token。评分计划 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ/scoring/plan.json` 的 SHA-256 为 `56a133c9f5211fd1bca13782bafbb51c97e0e90d7e59b48e996ca7fdb2814dcf`。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
