@@ -499,6 +499,8 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 Counterparts Conan 配对的前 **25/330** 道冻结开发题已独立复判。**25/25** 对共同有效，TypeScript `1437923` **24/25（96.00%）**、同批原生 Counterparts Conan **22/25（88.00%）**，差 **+8.00** 个百分点（2 胜、23 平、0 负）。离线核对原计划、题序、交付摘要及原生作答顺序，逐臂复算 **50** 份作答及判分收件，新增模型调用为 **0**。回执 `ts-locomo-qwen202-counterparts-prefix25.xGl8ga0l/verified.json` SHA-256 为 `5077e55c615e4fc920f29030b75fe7ca28b72172e6ce176509660b42c702f040`。
 
+Counterparts Conan 配对扩展至前 **100/330** 题。前 **25** 题原评分协议、题序及逐题回执保持一致。**96/100** 对共同有效，TypeScript `1437923` **87/96（90.63%）**、同批原生 Counterparts Conan **84/96（87.50%）**，差 **+3.13** 个百分点（4 胜、91 平、1 负）。离线复核 **197** 份实际作答及判分，新增模型调用 **0**。回执 `ts-locomo-qwen202-counterparts-prefix100.NaTVqQw7/verified.json` SHA-256 为 `1340be1c8e4ee738874176ce09441d56e872bca4753fa169a6718965b924b8bd`。
+
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
 24 固定 TypeScript `1437923` 和同一 `qwen38-27b@2.0.2` 冻结装配，沿用 `2026-W52` 的 **120** 道公开开发题。预检重新生成题单和核对原顺序。按每份原始分片核验 **120/120** 条 MemOS OSS 检索及实际出站查询摘要、原历史入库、可见上下文、存储状态和共享模型收件。早期失败的第 **9、10、23、24、25** 题使用各自有原始溯源的恢复检索。分片保留原始字节，评分入口按待评分历史重新验证。预检新增模型调用 **0**。
@@ -1547,6 +1549,8 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 串行候选补跑再次在原生商店进程收到 `SIGKILL` 后退出，进程清理前记录退出 **−9**。候选协议和组顺序一致，仍保留 **7/20** 个完整组。终止回执 `ts-shopping-candidate-after-mage.nDL7W0LD/shopping.json` SHA-256 为 `9dc2ca1718c3bfeb0ada8cb8c730f26df21ec16c74e9479884b32f7e5b51ccbe`。组 **85** 的上一补跑在候选退出后结束，未得到新增原生 MAGE 作答。
 
 新的组 **85** 原生 MAGE 控制器已按原生契约、冻结商品资产、题单及共享限流通过预检，新增模型调用 **0**。在前一批商店退出后已进入原生采集，候选恢复后按冻结评分器共同复判。计划 `ts-shopping-mage85-native-prefetch.BYzxfqgr/plan.json` SHA-256 为 `ed735475409874f92c27f597ee42b7639ca33a74255d11d3613d62fdacf7891a`，其原生预检契约与原件同为 `181beac862dc784dbb9e9c4a22841ec26c6a3a3f556716a8529fd02c31eb64bc`。
+
+组 **85** 的候选也已按最后一个终止快照完成零模型调用预检。新调度只补跑该组的 BestMemory 臂，保留其他组和本组长上下文的现有回执。它等待正运行的组 **85** MAGE 对照退出，再以独立回环商品服务从空状态执行冻结六步。继续使用原生提示、资产、模型、共享限流及正式评分入口。计划 `ts-shopping-frozen-group085-candidate-isolated.vwwJLWdf/plan.json` SHA-256 为 `da0f223cfbec67903f02c2e41a5719f56feea57ca57ddec44ee790159e78feec`，运行入口 `run-one-candidate.py` 为 `ca8d5702e98d8cf8dc36e65b6124f1cb5c58e293f0e5c092cb9651cb4927e439`。
 
 #### 2.0.2 统一预设的 Math 和 Physics 共享模型复验
 
