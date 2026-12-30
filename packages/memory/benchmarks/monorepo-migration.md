@@ -1162,6 +1162,8 @@ FactCon 32K 用多个同源片段占据较多短名单名额，EventQA 和 ReDia
 
 前 **40/50** 道 EventQA 题已独立复判，覆盖四份公开开发历史。三侧 **40/40** 题共同有效。等额配额和原统一预设均为 **32/40（80.00%）**（3 胜、34 平、3 负），同环境同题原生 MemOS OSS 为 **36/40（90.00%）**（4 胜、28 平、8 负；等额配额相差 **−10.00** 个百分点）。前 30 道的逐题数据和回执与前一批一致。等额配额作答 **40** 次，独立复判新增模型调用 **0** 次。`ts-qwen202-balanced-linked-passages-milestones-v2.9C7Kt7JN/prefix-040.json` SHA-256 为 `b6660013e1a936a50af5f80c0961d28d5365835b2df2fb5774d98e5eaf967e57`。
 
+EventQA 已复判全 **50/50** 道开发题，覆盖五份公开历史，三侧均有效。等额配额 **39/50（78.00%）**，原统一预设 **40/50（80.00%）**（−2.00 个百分点，3 胜、43 平、4 负），同环境同题原生 MemOS OSS **41/50（82.00%）**（−4.00 个百分点，6 胜、36 平、8 负）。前 **40** 题的作答收件和逐题判分均与此前回执一致。等额配额臂沿原生提示作答 **50** 次，独立复判新增模型调用 **0**。`ts-qwen202-balanced-linked-passages-milestones-v2.9C7Kt7JN/prefix-050.json` SHA-256 为 `a48d9de54228e43f625902bfadd07fd3e97eca40246af31d1b8a68ab42e445f3`。其余四项沿原计划结算。
+
 #### TypeScript 关联路径评分的跨任务复放
 
 TypeScript `b9335878` 接通 `linked.passages` 的 `path_scorer`。补充片段与尚未入选的前序片段共享路径名额，超出文字预算的路径按当前原句打分。原生回归验证同一召回入口的授权收窄和来源撤回。配置仍由宿主显式选择。TypeScript 同步 Python 的可选 `line_context_chars`，按选定区间所在原文行扩窗，受原获准片段边界约束。回归固定评分调用、所选来源和原文区间，确认扩窗仅影响最终交付。
@@ -1948,6 +1950,10 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 五组累计独立复判 **5/20** 组、**30/30** 步。等组 PS 为 **43.78% 对原生 MAGE 19.94%**，按未舍入分数差 **+23.83** 个百分点，逐步 18 胜、8 平、4 负。等组 SR 均为 **0%**。前四组回执逐项一致，累计核对 **60** 项官方奖励、**1,204** 份原生 MAGE 网关收件。总账 `ts-shopping-frozen-coverage-after085.qfNEar6i/verified.json` 的 SHA-256 为 `96a3ca4f3ec78ba6531fe45db923c695e2ac73f45c1f3f1de73ca0a1c77c385b`。
 
+组 **64** 的原生 MAGE 补跑已落盘六步和共同评分。原控制器传入整数类型组号，在启动独立复判前退出。使用冻结评估器直接复算既有评分与属性决定，**6/6** 步共同有效，TypeScript `950d17e` 的 PS 为 **33.33%**，同环境原生 MAGE 为 **16.67%**（**+16.67** 个百分点，5 胜、0 平、1 负），SR 均为 **0%**。复核 **234** 份原生 MAGE 网关收件和 **12** 项官方奖励，新增模型调用 **0**。原始配对 `ts-shopping-mage-store-failures-recovery.BwmlTl1I/pair-064/paired-official.json` 的 SHA-256 为 `3321e8c40f18202ff5cfbb03dfc8d9c5ee452c75d1e4839cea6a5299f0a8f868`，独立回执 `ts-shopping-frozen-group064-offline-regrade.5cfntp4j/verified.json` 为 `3a2eb0f797230ae9f73e0f18ee458737acf1b9d5f89cdea734da20649d0e72c9`。
+
+六组累计 **6/20** 组、**36/36** 步共同有效。等组 PS 为 **42.04% 对 19.40%**（按未舍入分数差 **+22.64** 个百分点，逐步 23 胜、8 平、5 负），SR 均为 **0%**。此前五组的逐组核验记录和实际评分环境指纹一致。总账 `ts-shopping-frozen-coverage-after064.KtDw91fa/verified.json` SHA-256 为 `16458767ef0941f3ff17b9f9ed1d3fcd058ff7062cf08485438d4b95f19bc0e3`。
+
 #### 冻结组 131 候选恢复
 
 原 MAGE 队列已成功关闭组 **131**，保存六步原生轨迹、真实成交价和网关审计。冻结候选检查点该组无有效作答。隔离控制器从同一冻结题序、检查点、装配、原生提示、工具和共享限流准备补齐候选，保留其他组的有效回执。控制器先等待组 **133** 的独立商店释放；若主候选队列已保存完整的组 **131** 作答，则核验并使用该归档。预检新增模型调用为 **0**。
@@ -1955,6 +1961,8 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 目录 `ts-shopping-frozen-group131-candidate.Tp3EgtEq` 的 `plan.json` SHA-256 为 `2455f76fc0a94f43a0d863139c51b7ac0da3eb3fb7dec165330f988d54b199d9`。原队列 `mage-131/native-audit.json` 为 `8931ea68b5b3483e300e6591fb36063db59101baded651b128b697a3dcbe35e9`，`mage-131/contract.json` 为 `8b32218db17b0a87fd466e559dfbbf73ba7290dec6b1bf47a7f1ae9054e26449`。
 
 组 **131** 的独立候选补跑在商店连接被拒绝后退出，商店进程退出状态为 `143`，六步均未完成。已核对 **2** 份候选 Agent 请求，其中 **1** 份响应通过验证。原生双臂共同有效 **0/6** 步。有效的原生 MAGE 归档继续供既有串行候选队列配对。目录 `ts-shopping-frozen-group131-candidate.Tp3EgtEq` 下，`shopping.json` 的 SHA-256 为 `55010c007b35f47a1f6c3204e1a079811327ee87e9d14db7b67a648b3c12d160`，`candidate.log` 为 `8c00f3806450a36df653de5d43dfe3800c18ae55c1b6794e506b6a1236dad2a8`。
+
+在既有 Shopping 进程退出后，组 **131** 启动单独的候选补跑，共用新恢复任务的串行商店锁。采用组 **85** 已验证的原生启动入口，逐项绑定原冻结题序、候选装配、原生提示、共享限流和现有 MAGE 归档。计划 `ts-shopping-frozen-group131-candidate-serialized.IRPcr4gr/plan.json` 的 SHA-256 为 `fc1be94ac017f2a083bbaf23925597e4824946581071a2d76c5d072293ee61f2`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
