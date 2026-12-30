@@ -70,6 +70,10 @@ print(",".join(config.eager_processors))
 
 补充阶段保留原交付前缀，沿用请求的授权范围，并根据实际渲染位置核算剩余字符和条数。补充原文依次经过现有片段过滤器、组装过滤器、交付过滤器和可选的 `supplement_filters`，再由可选的 `supplement_ranker` 排序。已被前序筛选删去或截取过的来源不会恢复为全文。锚点或来源失效时跳过对应的补充项。仅绑定 `delivery_expander` 的管线启用该阶段。
 
+#### 交叉编码器短名单中的重复片段
+
+TypeScript 的 `cross_encoder.passages` 可设置 `deduplicate_covered_passages = true`。当某个片段的原始区间已被同一来源中分数更高的交付区间完全覆盖，过滤器跳过该片段，从同一批重排结果继续补足名额。扩展区间仍受授权来源的边界约束，最终保留原有来源顺序和字符预算检查。该选项默认关闭。
+
 ### 在 TypeScript 中限制样例替换后的背景原文
 
 在 `action.example.replace_sources` 绑定的选项中设置 `max_background_sources`。组装器先照常替换样例，再按现有顺序保留指定数量的普通原文。派生记忆、原子交付组和仅本次请求可用的证据继续保留。组装器按实际渲染位置重新核对预算，位置变化使结果超预算时沿用原交付。设为 `0` 可移除普通背景原文，省略参数则沿用原行为。

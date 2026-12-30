@@ -767,6 +767,7 @@ export interface CrossEncoderPassageOptions {
   expandBeforeChars?: number;
   expandAfterChars?: number;
   expandMinUnitChars?: number;
+  deduplicateCoveredPassages?: boolean;
 }
 
 export class CrossEncoderPassageFilter implements PassageFilter {
@@ -781,6 +782,7 @@ export class CrossEncoderPassageFilter implements PassageFilter {
   readonly expandBeforeChars: number;
   readonly expandAfterChars: number;
   readonly expandMinUnitChars: number;
+  readonly deduplicateCoveredPassages: boolean;
 
   constructor(
     options: CrossEncoderPassageOptions,
@@ -800,6 +802,10 @@ export class CrossEncoderPassageFilter implements PassageFilter {
     this.expandBeforeChars = options.expandBeforeChars ?? 0;
     this.expandAfterChars = options.expandAfterChars ?? 0;
     this.expandMinUnitChars = options.expandMinUnitChars ?? 0;
+    this.deduplicateCoveredPassages = options.deduplicateCoveredPassages ?? false;
+    if (typeof this.deduplicateCoveredPassages !== "boolean") {
+      throw TypeError("deduplicateCoveredPassages must be boolean");
+    }
   }
 
   async select(
@@ -885,14 +891,12 @@ export class CrossEncoderPassageFilter implements PassageFilter {
       return null;
     }
 
-    const picked = scores
+    const ranked = scores
       .map((s, i) => ({ s, i }))
-      .sort((a, b) => b.s - a.s)
-      .slice(0, this.maxPassages)
-      .map((x) => x.i);
+      .sort((a, b) => b.s - a.s);
     if (
       this.maxCutoffScore !== undefined &&
-      scores[picked[picked.length - 1]] > this.maxCutoffScore
+      ranked[this.maxPassages - 1].s > this.maxCutoffScore
     ) {
       return null;
     }
@@ -907,9 +911,14 @@ export class CrossEncoderPassageFilter implements PassageFilter {
       (this.expandBeforeChars > 0 || this.expandAfterChars > 0) &&
       (this.expandMinUnitChars === 0 || p75UnitLen >= this.expandMinUnitChars);
 
-    const chosen = new Map<string, TextSpan[]>();
-    for (const idx of [...picked].sort((a, b) => a - b)) {
-      const { key, chunk } = units[idx];
+    const covered = new Map<string, readonly TextSpan[]>();
+    const picked = new Map<number, TextSpan>();
+    for (const { i } of ranked) {
+      const { key, chunk } = units[i];
+      const previous = covered.get(key) ?? [];
+      if (previous.some((span) => span.startChar <= chunk.startChar && chunk.endChar <= span.endChar)) {
+        continue;
+      }
       let start = chunk.startChar;
       let end = chunk.endChar;
       if (expand) {
@@ -921,8 +930,17 @@ export class CrossEncoderPassageFilter implements PassageFilter {
           end = Math.min(parent.endChar, end + this.expandAfterChars);
         }
       }
+      const span = { startChar: start, endChar: end };
+      picked.set(i, span);
+      if (picked.size === this.maxPassages) break;
+      if (this.deduplicateCoveredPassages) covered.set(key, mergeTextSpans([...previous, span]));
+    }
+
+    const chosen = new Map<string, TextSpan[]>();
+    for (const [i, span] of [...picked].sort(([a], [b]) => a - b)) {
+      const { key } = units[i];
       const list = chosen.get(key) ?? [];
-      list.push({ startChar: start, endChar: end });
+      list.push(span);
       chosen.set(key, list);
     }
 

@@ -883,6 +883,47 @@ test("tool-gated session cohesion is independent of how hosts number messages", 
   }
 });
 
+test("covered passages leave room for distinct excerpts without changing the rerank request", async () => {
+  const space = new SpaceRef("tenant", "documents");
+  const first = new SourceRef(space, "inline", "proposal", "1");
+  const second = new SourceRef(space, "inline", "minutes", "1");
+  const firstKey = refKey(first);
+  const secondKey = refKey(second);
+  const parts = new Map([
+    [firstKey, [{ startChar: 0, endChar: 5 }, { startChar: 8, endChar: 12 }]],
+    [secondKey, [{ startChar: 0, endChar: 7 }]],
+  ]);
+  const offered = new Map([first, second].map((ref, i) => {
+    const text = ["alpha...beta...document context", "charlie...meeting context"][i];
+    return [refKey(ref), { ref, chunks: [{ startChar: 0, endChar: text.length, text }] }];
+  }));
+  const requests = [];
+  const scorer = {
+    async score(query, texts) {
+      requests.push({ query, texts });
+      return [0.95, 0.90, 0.70];
+    },
+  };
+  const delegate = { async select() { return parts; } };
+  const opts = { maxPassages: 2, expandBeforeChars: 12, expandAfterChars: 12 };
+  const normal = new CrossEncoderPassageFilter(opts, scorer, delegate);
+  const distinct = new CrossEncoderPassageFilter({ ...opts, deduplicateCoveredPassages: true }, scorer, delegate);
+  const cutoff = new CrossEncoderPassageFilter(
+    { ...opts, deduplicateCoveredPassages: true, maxCutoffScore: 0.85 }, scorer, delegate,
+  );
+  assert.deepEqual(await normal.select("review", offered), new Map([
+    [firstKey, [{ startChar: 0, endChar: 24 }]],
+  ]));
+  assert.deepEqual(await distinct.select("review", offered), new Map([
+    [firstKey, [{ startChar: 0, endChar: 17 }]],
+    [secondKey, [{ startChar: 0, endChar: 19 }]],
+  ]));
+  assert.equal(await cutoff.select("review", offered), null);
+  assert.deepEqual(requests, Array.from({ length: 3 }, () => (
+    { query: "review", texts: ["alpha", "beta", "charlie"] }
+  )));
+});
+
 test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {
   const store = new SQLiteSemanticStore();
   t.after(() => store.close());

@@ -1361,6 +1361,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             expandBeforeChars: opt<number>(cfg, "expand_before_chars", 0),
             expandAfterChars: opt<number>(cfg, "expand_after_chars", 0),
             expandMinUnitChars: opt<number>(cfg, "expand_min_unit_chars", 0),
+            deduplicateCoveredPassages: opt<boolean>(cfg, "deduplicate_covered_passages", false),
           },
           deps.scorer as PairScorer,
           deps.candidate_filter as PassageFilter | undefined,
