@@ -975,6 +975,14 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 
 `ts-qwen202-shortlist24-native.Wl5oUGJr/verified.json` SHA-256 为 `f388c12d50d38e11fcab3f2bfec37b2ab2ecd7b80f686c13de026bcbd9dd5e80`，同目录独立复算 `independent-stdout.json` 为 `ecb56609f4867e9d87f2d5e2bc8fab10511de552ed3d93fe4f8dfe244cd469af`。
 
+#### TypeScript 交付后补查复放
+
+`780768e` 补齐 TypeScript 召回链对 `delivery_expander`、`supplement_filters` 和 `supplement_ranker` 的执行。新增来源绑定本次已交付的证据，必须通过授权、过滤、排序和剩余预算检查。最终交付时仍需保有至少一个可见的关联证据。SDK 回归覆盖原交付顺序、名单收窄、段落坐标、预算及补查时撤回。
+
+在上节相同的八份冻结公开开发历史上复放全部 **45** 题，统一预设 **45/45** 题正文、引用顺序及重排输入和分数均与归档一致。选配启用 `source.adjacent`，按来源位置前后各查一条，再以 `term.window` 定位并裁剪补查段落。EventQA **0/25**、FactCon 32K 单跳 **0/5**、FactCon 262K 单跳 **0/5**、ReDial **0/10** 份交付正文或引用发生变化，最终追加来源为 **0**。两臂共执行 **45** 次嵌入和 **90** 次重排，生成和判分调用均为 **0**。继续作为 SDK 选配。
+
+回执 `ts-qwen202-adjacent-source-supplement.ni6l6K1D/verified.json` SHA-256 为 `b59051c9897410efe7c039d389a0e36f3adc2d45b1c3c8e105930e9917f0ca6c`，同目录 `plan.json` 为 `94ede9309d107b192324bf3e9b755c34408118865f6e629584060ad93f7c220f`。
+
 #### 可选段落分段复放
 
 提交 `926ed32` 为 `relevant.section` 增加按空行确定段落边界的选项。复放使用 `boundary = "paragraph"` 和 BM25，按每份来源选一段，随后走同一长文精排。沿用四份冻结公开开发历史各前五题、同一嵌入与重排服务和原预算。实验关闭了作答与判分。**20/20** 份基准交付逐字复现 `1437923` 的原归档。
@@ -1778,6 +1786,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 全量队列前 **10/150** 题已独立复判，**10/10** 对共同有效。TypeScript `12e02ae` 和同批原生 SkillNudge + streamICL 的成功率各为 **9/10（90.00%）**，逐题持平。重放了 **20** 条原生轨迹和 **79** 次动作。每条轨迹均有观察正文摘要变化，官方判分与在线结果一致。和短试验的同序十题跨批核对，候选逐题一致，原生竞品从 **8/10** 到 **9/10**。本次复判新增模型调用 **0**。
 
 配对复判 `ts-osbench-observation-full-prefix10.7jMu61dq/verified.json` 的 SHA-256 为 `dcfe3991fd57dfb5ed7e2aebaf072ec22362e60e3b3502c504422b679c52d9d2`，同目录 `native-verified.json` 为 `6f59d136cdbee0f8bac0f2bcc55f92aefffc043aa6ab90db9d392faa8ddf2b19`，原始快照为 `f31fa122a452be3c5d9dee607a8626d4f68ba31dfe843be79d09d861487fcc3e`。
+
+全量队列前 **20/150** 题已独立复判，**20/20** 对共同有效。TypeScript `12e02ae` 和同批原生 SkillNudge + streamICL 均为 **19/20（95.00%）**，差 **0.00** 个百分点，逐题持平。前 **10** 题协议、原始记录和判分一致。额外重放 **20** 条原生轨迹和 **75** 次动作，累计核验 **40** 条轨迹和 **154** 次动作。与短试验的同序 **20** 题跨批核对，候选逐题一致，原生对照为 **18/20→19/20**。独立复判新增模型调用 **0**。
+
+配对复判 `ts-osbench-observation-full-prefix20.6IMj6rjB/verified.json` 的 SHA-256 为 `1ba2fb6def30123ccc94e5e8ac1c4ac8371fcf15da24b7f11194a575a9935690`，同目录 `native-verified.json` 为 `b353be741282d3cac3acf873520e920d65a6d11b1e91a939ad26c12c5e9f18eb`，原始快照为 `8d2f116c38544452983d613db0d3cb4028f95d4a4b3f5ab2e658dd753a81ed8f`。
 
 #### 在剩余轨迹预算内扩展工具观察
 
