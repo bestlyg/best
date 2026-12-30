@@ -27,6 +27,7 @@ from unittest.mock import patch
 from openai import APIConnectionError, APIStatusError
 
 from best_memory.plugins.retrieval.passages import BeforeSectionFilter, SectionBoundary
+from auxiliary_models import AuxiliaryModels
 from benchmark_env import execution_environment
 import configured_candidate as candidate
 from generation_gate import GenerationGate
@@ -433,6 +434,33 @@ def save(path: Path, payload):
     temporary.replace(path)
 
 
+
+def verify_reasoning_auxiliary(document):
+    """独立校验共享辅助模型的配置和推理候选实际收件。"""
+    protocol = document["protocol"]
+    if "auxiliary_manifest" not in protocol:
+        return
+    root = Path(protocol["raw_logs"])
+    raw = (root / "auxiliary-manifest.json").read_bytes()
+    if (sha256(raw).hexdigest() != protocol["auxiliary_manifest"]
+            or protocol["auxiliary_manifest"] != protocol["embedding"]
+            or protocol["auxiliary_manifest"] != protocol["evaluation"]["config"]["host_embedding_sha256"]):
+        raise ValueError("Formal reasoning auxiliary configuration differs from the frozen manifest")
+    sdk_trace = (root / "sdk-deliveries.json").read_bytes()
+    if sha256(sdk_trace).hexdigest() != document["sdk_delivery_sha256"]:
+        raise ValueError("Formal reasoning SDK delivery trace differs from the receipt")
+    trace = json.loads(sdk_trace)
+    methods = {SDK_ARM, ADVANCED_CONTROL} if "advanced_control" in protocol else {SDK_ARM}
+    if trace["protocol_sha256"] != fingerprint(protocol) or set(trace["auxiliary_audit"]) != methods:
+        raise ValueError("Formal reasoning auxiliary receipts differ from the frozen SDK arms")
+    spec = AuxiliaryModels(**json.loads(raw)["configuration"])
+    has_history = any(row["jointly_valid"] and row["sessions"] > 1 for row in document["rows"])
+    for method in methods:
+        roles = spec.verified_roles(trace["auxiliary_audit"][method])
+        if has_history and "embedding" not in roles:
+            raise ValueError("Formal reasoning candidate lacks verified embedding receipts")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream", required=True, type=Path)
@@ -450,6 +478,8 @@ def main():
     parser.add_argument("--base-url")
     parser.add_argument("--model")
     parser.add_argument("--embedding-dir", type=Path)
+    parser.add_argument("--shared-auxiliary", action="store_true",
+                        help="Use the frozen shared embedding and reranking manifest in --embedding-dir")
     parser.add_argument("--budget", type=int, default=48000)
     parser.add_argument("--limit", type=int, default=160)
     parser.add_argument("--memory-profile", choices=(PRODUCT, "hybrid", "hybrid-full-source", "hybrid-body"))
@@ -464,6 +494,8 @@ def main():
     if not (args.memory_profile or args.candidate_preset or args.candidate_config or args.candidate_factory):
         args.candidate_preset = candidate.QWEN_PRESET.name
     selection = candidate.request(args)
+    if args.shared_auxiliary and (not selection or not args.embedding_dir):
+        parser.error("Shared auxiliary models require a configured SDK candidate and its manifest")
     if selection and args.memory_profile:
         parser.error("Configured SDK candidates cannot select a research memory profile")
     if args.candidate_preset == PRODUCT:
@@ -526,6 +558,7 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     native_root = args.output.resolve().parent / f"{args.output.stem}-native-logs"
     native_root.mkdir(parents=True, exist_ok=True)
+    auxiliary_manifest = native_root / "auxiliary-manifest.json" if args.shared_auxiliary else None
     if gate:
         gate.metrics = args.output.with_suffix(".generation.jsonl").resolve()
     protocol = {
@@ -556,6 +589,8 @@ def main():
             (Path(__file__).resolve().parents[1] / "src/best_memory").rglob("*.py")
         )).encode()).hexdigest(),
     }
+    if auxiliary_manifest is not None:
+        protocol["auxiliary_manifest"] = protocol["embedding"]
     if gate:
         protocol["generation_gate"] = gate.identity
         protocol["provider_runtime"].update(generation_admission_timeout=admission_wait, memory_timeout=memory_timeout)
@@ -579,6 +614,17 @@ def main():
     elif any(native_root.iterdir()):
         raise ValueError("Native mathematical logs exist without a checkpoint")
 
+    if auxiliary_manifest is not None:
+        raw = (args.embedding_dir / "manifest.json").read_bytes()
+        if sha256(raw).hexdigest() != protocol["auxiliary_manifest"]:
+            raise ValueError("Formal reasoning auxiliary manifest changed during initialization")
+        if auxiliary_manifest.exists():
+            if auxiliary_manifest.read_bytes() != raw:
+                raise ValueError("Formal reasoning auxiliary manifest changed during resume")
+        else:
+            with auxiliary_manifest.open("xb") as stream:
+                stream.write(raw)
+
     def checkpoint():
         save(args.output, {"protocol": protocol, "rows": rows})
 
@@ -587,10 +633,11 @@ def main():
     paired_logs = {name: {} for name in methods}
     timings = []
     product = args.memory_profile == PRODUCT
-    embedding = LocalE5(args.embedding_dir, cache_queries=not (product or selection))
+    embedding = None if auxiliary_manifest else LocalE5(args.embedding_dir, cache_queries=not (product or selection))
     sdk_trace = native_root / "sdk-deliveries.json"
     applications = {}
     trace = None
+    prior_auxiliary = {}
     if selection:
         binding = fingerprint(protocol)
         sdk_methods = methods if control_args else (SDK_ARM,)
@@ -599,11 +646,20 @@ def main():
             trace = json.loads(sdk_trace.read_bytes())
             if trace["protocol_sha256"] != binding or set(trace["deliveries"]) != set(sdk_methods):
                 raise ValueError("SDK delivery trace differs from the configured evaluation")
+        if auxiliary_manifest is not None:
+            prior_auxiliary = trace.get("auxiliary_audit", {name: [] for name in sdk_methods})
+            if set(prior_auxiliary) != set(sdk_methods):
+                raise ValueError("Auxiliary receipt trace differs from the configured evaluation")
 
     def capture_deliveries():
         for name in trace["deliveries"]:
             if assembly := applications[name].state.candidate_assembly:
                 trace["assemblies"][name] = assembly
+        if auxiliary_manifest is not None:
+            trace["auxiliary_audit"] = {
+                name: prior_auxiliary[name] + applications[name].state.auxiliary_audit
+                for name in trace["deliveries"]
+            }
         save(sdk_trace, trace)
 
     applications[SDK_ARM] = make_app(
@@ -613,6 +669,7 @@ def main():
         configured=(args, selection, key) if selection else None,
         deliveries=trace["deliveries"][SDK_ARM] if trace else None,
         on_delivery=capture_deliveries if trace else None, generation_gate=gate,
+        auxiliary_manifest=auxiliary_manifest,
     )
     if control_args:
         applications[control] = make_app(
@@ -620,6 +677,7 @@ def main():
             token_budget=args.memory_token_budget, logical_timestamps=True, method=control,
             configured=(control_args, candidate.request(control_args), key),
             deliveries=trace["deliveries"][control], on_delivery=capture_deliveries, generation_gate=gate,
+            auxiliary_manifest=auxiliary_manifest,
         )
     if trace:
         for name, assembly in trace["assemblies"].items():
@@ -695,6 +753,7 @@ def main():
     if trace:
         capture_deliveries()
         result.update(sdk_assemblies=trace["assemblies"], sdk_delivery_sha256=digest(sdk_trace))
+    verify_reasoning_auxiliary(result)
     save(args.output, result)
     if not args.smoke and args.shard_count == 1 and valid_sessions < 100:
         raise RuntimeError("Fewer than 100 jointly valid formal reasoning sessions")

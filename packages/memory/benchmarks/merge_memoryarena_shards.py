@@ -13,7 +13,9 @@ import sys
 from unittest.mock import patch
 
 from memoryarena_backend import MEMORY_CONTEXT_OPEN, MEMORY_QUERY_SEPARATOR
-from official_memoryarena_math import ACTION_CHECKPOINT, UPSTREAM, read_math_attempt, read_paper_result, reasoning_metrics, save
+from official_memoryarena_math import (
+    ACTION_CHECKPOINT, UPSTREAM, read_math_attempt, read_paper_result, reasoning_metrics, save, verify_reasoning_auxiliary,
+)
 from product_baseline import fingerprint
 from smoke import digest
 
@@ -170,6 +172,7 @@ def merge_math(shards, cases, selected, directory, *, action_audit=None):
         tokenizer = tiktoken.encoding_for_model("gpt-4o-mini")
         action_audit.update({name: {} for name in METHODS})
     for shard in shards:
+        verify_reasoning_auxiliary(shard)
         protocol = shard["protocol"]
         valid = 0
         for row in shard["rows"]:

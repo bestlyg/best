@@ -10,6 +10,54 @@ import unittest
 import evaluation_tiers as tiers
 
 
+class FormalReasoningAuxiliaryTests(unittest.TestCase):
+    def test_shared_manifest_and_native_control_are_bound_to_sdk_receipts(self):
+        from dataclasses import asdict
+        from hashlib import sha256
+
+        from auxiliary_models import AuxiliaryModels, DEFAULT_PATH
+        from official_memoryarena_math import SDK_ARM, verify_reasoning_auxiliary
+        from product_baseline import fingerprint
+
+        verify_reasoning_auxiliary({"protocol": {}})
+        spec = AuxiliaryModels.load(DEFAULT_PATH)
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            raw = json.dumps({"configuration": asdict(spec)}).encode()
+            (root / "auxiliary-manifest.json").write_bytes(raw)
+            manifest_sha = sha256(raw).hexdigest()
+            protocol = {"raw_logs": directory, "embedding": manifest_sha, "auxiliary_manifest": manifest_sha,
+                        "evaluation": {"config": {"host_embedding_sha256": manifest_sha}}}
+            document = {"protocol": protocol, "rows": [{"jointly_valid": True, "sessions": 2}]}
+            records = [{"role": "embedding", "requested_model": spec.embedding_model,
+                        "response_model": spec.embedding_response_model, "rows": 1}]
+            trace = {"protocol_sha256": fingerprint(protocol), "auxiliary_audit": {SDK_ARM: records}}
+
+            def write_trace():
+                raw_trace = json.dumps(trace).encode()
+                (root / "sdk-deliveries.json").write_bytes(raw_trace)
+                document["sdk_delivery_sha256"] = sha256(raw_trace).hexdigest()
+
+            write_trace()
+            verify_reasoning_auxiliary(document)
+            trace["auxiliary_audit"][SDK_ARM] = []
+            write_trace()
+            with self.assertRaisesRegex(ValueError, "lacks verified embedding"):
+                verify_reasoning_auxiliary(document)
+            trace["auxiliary_audit"]["long_context"] = records
+            write_trace()
+            with self.assertRaisesRegex(ValueError, "frozen SDK arms"):
+                verify_reasoning_auxiliary(document)
+            trace["auxiliary_audit"] = {SDK_ARM: records}
+            write_trace()
+            (root / "sdk-deliveries.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "delivery trace differs"):
+                verify_reasoning_auxiliary(document)
+            (root / "auxiliary-manifest.json").write_text("{}")
+            with self.assertRaisesRegex(ValueError, "configuration differs"):
+                verify_reasoning_auxiliary(document)
+
+
 class MABRecallExportTests(unittest.TestCase):
     def test_fixed_range_uses_the_native_query_from_the_matching_packet(self):
         from hashlib import sha256
