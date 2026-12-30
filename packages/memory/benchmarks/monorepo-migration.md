@@ -1239,6 +1239,12 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 新调度 `ts-shopping-candidate-after-mage.nDL7W0LD/plan.json` 的 SHA-256 为 `b5118ac4f864688462e4c23d6554981cbbc2d054782614a2068ef35e04e62142`，起始候选检查点为 `cab197db5062b4d544c79ed5afe1e9e20cdcb405883dcf39a0cccd15983717ef`。调度已完成校验，进入等待 MAGE 商品服务回收的阶段。
 
+#### 冻结组 1 候选恢复
+
+Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨迹、真实成交价和网关收件已完整落盘。原冻结候选和长上下文在既有检查点中均无有效整组回执。接续进程沿用 TypeScript `950d17e` 的原装配、原生提示、工具和共享限流，在独立回环商店只补跑组 **1** 的候选臂，再以同一冻结官方评分器复算两侧购买步骤。原进程继续运行。已核对原冻结调度、候选检查点和原生 MAGE 原件，组 **1** 的新候选结果待复判。
+
+`ts-shopping-frozen-group001-candidate.HiUZ564Y` 的 `plan.json` SHA-256 为 `72f2f8cc681c68ad389dc2a1042ce3438a6baaf1a8dc514ec8968de31077841c`，组内候选入口 `run-one-candidate.py` 为 `b9845c5698bcbd778d0732f4a49161f1b9bd4ea242f150a835b85fe211f13156`。原 MAGE 的 `mage-001/native-audit.json` 为 `4ea4e72bcdf59869540ee5f686d8f7564cb6570d70217bee7cd7e7a0099a3727`。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
@@ -1341,6 +1347,10 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 剩余额度再分配候选 `7bcada8` 已复判 **5/20** 局。直接使用原生检查点重放 **65** 份工具收件，新增模型调用为 **0**。**5/5** 局共同有效，TypeScript 与同批原生 SkillNudge + streamICL 各 **4/5（80.00%）**（0 胜、5 平、0 负）。上次剩余观察预算配置在同题五局的两侧成绩均为 **4/5**，两批候选和各自原生对照的判分逐局一致。完整冻结题单继续评分。
 
 目录 `ts-alfworld-unused-spare-prefix5.GBA4JSga` 的 `verified.json` SHA-256 为 `8dcbebd970236c3d805248285617aaf303af6faaee48208a1a4e25f267d60f04`，原生检查点 `alfworld-snapshot.json` 为 `23851512be055d43abb94555cab0a3ce20cdf1c369807b0302b3b68da0b8343b`，同题复算 `summary.json` 为 `38f48b75b7ec218339cdb701bbbe3c1bbd47c30928d7dab60777333ce5b181df`。
+
+剩余额度再分配候选 `7bcada8` 继续复判至 **12/20** 局，前 **5** 局原始回执及题序逐项一致。**12/12** 局共同有效，TypeScript **10/12（83.33%）**，同批原生 SkillNudge + streamICL **11/12（91.67%）**（**−8.33** 个百分点，0 胜、11 平、1 负）。上一轮剩余观察预算配置在相同十二局也是 **10/12 对 11/12**。两轮原生对照逐局同分，候选一局改善、一局退步。本次离线重放核对 **124** 份候选工具收件，新增模型调用 **0** 次。
+
+`ts-alfworld-unused-spare-after12.LkOtCc0O` 的 `verified.json` SHA-256 为 `a3947c8454f6a480e82098846bd036aa9c29d9d7addeb99caeee2f2809ad3109`，`alfworld-snapshot.json` 为 `1e9957089d932352728730ad31b6f4df8a2321c0ce8ac30c3eb05e44404386fd`，同题汇总 `summary.json` 为 `9b5e14ca2a7563547dc15bb6369f7c48638b364cc09c8e9fa763c1db8610910e`。
 
 #### ALFWorld 原生评估收官对账
 
