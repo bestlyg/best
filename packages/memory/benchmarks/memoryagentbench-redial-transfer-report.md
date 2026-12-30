@@ -624,3 +624,7 @@ ReDial 交付字符中位数为 **851.5→47,886**。EventQA 和 FactCon 的 **2
 `ts-qwen202-source-fallback-replay.RS4bmW6L/verified.json` 的 SHA-256 为 `94fded0d9450b0da371ad169224256aff11217572586ed88bd5fabb274c434d6`，同目录 `plan.json` 为 `b327951f05eb68c05bd5404066f95e3fd32abe6755386a39664f87bc1244fc55`。
 
 选配的独立原生复验已启动。冻结公开开发池 **200/200** 道题的同批 MemOS OSS 检索通过预检，排除 **0** 道。两臂使用相同原生提示、模型、预算及共享生成限流重新作答。候选提交与实际装配已冻结，预检新增生成调用 **0**。目录 `ts-redial-source-fallback-native200.IKjfrNDE` 的 `plan.json` SHA-256 为 `85602bd34db53a7b6cee5d93dbf54bda96a797c296a060caa5ec234621551bc8`，`preflight.json` 为 `f8a08fe943cc30d86b0bbccc0b905fc0a87fb0bf94d2f2460b7a6a4fe7ebbf96`，`candidate-assembly.json` 为 `8a105e5baf8e7398aff56d0ec3764ca90e0fce4e49ab78ef21536a6d78c24c95`。
+
+前 **10/200** 题已独立复判，**10/10** 对共同有效。TypeScript `56451f3` 和同批原生 MemOS OSS 的 Recall@5 均为 **10.00%**（差 **0.00** 个百分点，0 胜、10 平、0 负）。候选 **10/10** 份正文逐字复现历史章节版。两臂 **20** 份真实请求逐字匹配原生模板，官方判分逐项复算，新增模型调用 **0**。与第 **1** 题的早期独立复判相比，原始结果及归档摘要逐项一致。此项归属显式选配。
+
+`ts-redial-source-fallback-native-prefixes.s3NtFKQ4/verified-010.json` 的 SHA-256 为 `2aab60c52fcedbdfd80db23f1fa4996f39ff923c52b2a051948f4951a50d4ae7`，同目录 `snapshot-010.json` 为 `a254c8a7e6cbe72668da5de1de998a6b845f7e92d6e073b4fe9830f943702a81`，首题复判 `verified-001.json` 为 `eee70fe276acc805ecbaa20207c4a352ce595b18ab25002ea0cf5a97e61651a1`。
