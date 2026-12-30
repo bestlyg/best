@@ -459,6 +459,12 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 回执目录 `ts-persona-qwen202-native118.shMf5nI6` 的 `frozen-development-plan.json` SHA-256 为 `66915e19703c499ccb065e01c67d62e82ca792a14f74f838335879b7dbb0ce6d`，`launch-plan.json` 为 `2f1da84d101a0be8b9554f958d74b720b7a2544506c1eaa81db6a0bfc659f8e9`，`worker-contract.json` 为 `a9a4d2fa70e52f9a08ddc97bde8903a5e19555b58c2c82fe0eabd8a4bc44ea7f`，`result/batch.plan.json` 为 `597bb4a089336bba10e674938d6e46d9f127ce17fcdb64511872acd846bb8d41`。
 
+#### 2.0.2 统一预设的 LoCoMo 原生复验
+
+24 使用 TypeScript `1437923`、同一 `qwen38-27b@2.0.2` 冻结装配和 `2026-W52` 的八份公开开发历史。预检重新生成完整面板，**1,307** 道题的身份与顺序逐项匹配历史冻结题单。原生 MemOS OSS 前置检索 **1,307/1,307** 条齐全，核对了八份原始文件、实际出站查询摘要和共享模型配置。预检新增模型调用 **0**。候选从空状态执行形成与召回，整批候选归档复核后，逐历史重新验证两臂交付，使用原生提示和原裁判协议重新作答与判分。作答保留 **8,192** token 和原思考设置，裁判保留 **512** token 和原思考设置，每次派发一个题对，所有生成请求使用同一共享准入。
+
+已进入候选归档阶段。本轮独立结算，旧版的配对分数保留原配置和分母。回执目录 `ts-locomo-qwen202-native1307.C8TtjZgL` 的 `plan.json` SHA-256 为 `e3262989b23d4747e52ab5c3ae9488cde3beaca12c05370205dc4a4f86f47ca4`，`run.py` 为 `d90a4015583b16362310f01dafd0692fb3039d9917e1058f791a790d1d31821b`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
