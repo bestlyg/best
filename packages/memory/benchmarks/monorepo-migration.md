@@ -1164,6 +1164,8 @@ FactCon 32K 用多个同源片段占据较多短名单名额，EventQA 和 ReDia
 
 EventQA 已复判全 **50/50** 道开发题，覆盖五份公开历史，三侧均有效。等额配额 **39/50（78.00%）**，原统一预设 **40/50（80.00%）**（−2.00 个百分点，3 胜、43 平、4 负），同环境同题原生 MemOS OSS **41/50（82.00%）**（−4.00 个百分点，6 胜、36 平、8 负）。前 **40** 题的作答收件和逐题判分均与此前回执一致。等额配额臂沿原生提示作答 **50** 次，独立复判新增模型调用 **0**。`ts-qwen202-balanced-linked-passages-milestones-v2.9C7Kt7JN/prefix-050.json` SHA-256 为 `a48d9de54228e43f625902bfadd07fd3e97eca40246af31d1b8a68ab42e445f3`。其余四项沿原计划结算。
 
+第 **60** 个独立复判节点覆盖原 **50** 道 EventQA 与 FactCon 32K 单跳新增 **10** 道，前 **50** 份逐题回执保持一致。FactCon 32K 单跳三侧 **10/10** 有效。等额配额 SubEM **10/10**，原统一预设 **9/10**（**+10.00** 个百分点，1 胜、9 平、0 负），同环境同题原生 agentmemory **7/10**（**+30.00** 个百分点，3 胜、7 平、0 负）。独立复判新增模型调用 **0**。`ts-qwen202-balanced-linked-passages-milestones-v2.9C7Kt7JN/prefix-060.json` SHA-256 为 `e08023549d92d1a2a681d7d2df7f9e90655ec90fb7156fe76b31da3f7e095a1c`。
+
 #### TypeScript 关联路径评分的跨任务复放
 
 TypeScript `b9335878` 接通 `linked.passages` 的 `path_scorer`。补充片段与尚未入选的前序片段共享路径名额，超出文字预算的路径按当前原句打分。原生回归验证同一召回入口的授权收窄和来源撤回。配置仍由宿主显式选择。TypeScript 同步 Python 的可选 `line_context_chars`，按选定区间所在原文行扩窗，受原获准片段边界约束。回归固定评分调用、所选来源和原文区间，确认扩窗仅影响最终交付。
@@ -1415,6 +1417,8 @@ TypeScript `e5edb7b1` 固定上述 **30** 道公开开发题，复放统一预�
 汇总回执 `ts-infbench-character-frozen-prefix26.nYFyWG4h/verified.json` 的 SHA-256 为 `d133ef8939816d7370b6366920d14c128c1ad0dcb2c1c205feeb4b7d8cdbe421`。独立原生判分 `ts-infbench-native-neo4j-recovery-24-30.Jcn7BMCx/pairing/question-026/independent-native.json` 的 SHA-256 为 `f2848f83b2785b6be49c434b9a0eb65f6f45117f1aa5df16a77a6938f5bf2cea`。
 
 第 **27** 题经原生独立复判，官方 F1 为 TypeScript `274ff2e` **4.24%** 对同批原生 MemOS OSS **20.00%**，候选返回 `length`。第 **28** 题的隔离 MemOS OSS 在已保存 **81** 份生成和 **281** 份嵌入收件后报形成读取超时，只留下形成前的存储收件，未进入原生作答。累计 **28/100** 题已核对，**27/28** 对共同有效，平均 F1 **29.81% 对 15.53%**（按未舍入分数 **+14.27** 个百分点，19 胜、0 平、8 负）。前 **26** 对回执逐项一致，新增复判模型调用 **0**。`ts-infbench-character-frozen-prefix28-mixed.6ImyxmET/verified.json` SHA-256 为 `2f229337e0435e9a2ad0abbecc42bfa3074d5f0cbd1a9971d34c48b93ed19608`。
+
+冻结题序的第 **28、31–36** 题已通过原失败回执核对，早先成功的原生检索继续沿用。新恢复从空的隔离 Neo4j 和 Qdrant 开始，原生 MemOS 工作进程契约与上一批一致。只有 `/product/add` 的客户端读取时限由 **1,800→3,600** 秒；已用固定载荷对照验证写入正文、检索请求及其时限逐项一致。第 **28** 题已开始恢复，评分控制器仅在对应原生检索通过原冻结审计后启动该题作答。目录 `ts-infbench-native-recovery-28-36.gR2KGUAq` 的 `plan.json` SHA-256 为 `f9f382989a2315b5389d367393c14abc68cc05ea5897cafcdf9cbfb6cdb74fd8`，工作进程契约为 `43b4b3a326b77763ca4425a9dfc67f68d82d8af0100127b7a516016475ec9a7b`。
 
 #### InfBench 作答容量消融
 
