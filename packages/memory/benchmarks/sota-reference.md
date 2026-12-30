@@ -1249,6 +1249,10 @@ BGE-M3 的两份 ONNX 文件和分词器已传入 24，并逐个通过发布配�
 原生开发预取按既定顺序取 LoCoMo 首份公开历史的前 **5** 个查询，以及 LongMemEval-S 前 **3** 份公开历史。预检逐份核对原生写入、原查询、时序字段与冻结计划摘要。CPU 版本的健康响应省略了已关闭的第二记录向量计数。重试继续要求重排失败、未知来源和通用错误计数实际存在且为零。预取批次 `ts-cachly-native-retrieval-pilot-v4.wQEczkge` 已派发，`plan.json` 预期摘要为 `d3fa1891c2280769e36104d0a56baafee17ff7575da0ac4a8b1f44c93b7fe68f`。最终留出保持封存。
 
 
+LoCoMo 已完成首份完整公开开发历史 `conv-26` 的写入和 **5/5** 道冻结查询的原生检索，逐项核对写入、查询、删除和服务计数。评分控制器离线重建同历史的 **152** 条候选交付并校验归档，随后对固定 **5** 题用同一 Qwen 模型和原生 OmniMemEval 提示为两臂重新作答及判分。Cachly 保留发布包的 BGE-M3、原生重排、`top_k = 20` 和 **28,672 字节**上下文策略。BestMemory 统一预设 `2.0.2` 使用现有辅助模型、**48,000 字符**和 **160** 条上限。此先导比较的分数单列于 MemOS OSS 主对照及发布方的排行榜结果。
+
+LoCoMo 评分计划 `ts-cachly-pilot-paired-locomo.EiYtCqXf/scoring/plan.json` 的 SHA-256 为 `13d9ea5faeadb66f86afe6abf586f6304acc290fea7c951c3c695a748f76c02f`。LongMemEval-S 的独立评分控制器 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ` 已启动并等待原生检索回执。两项使用现有共享生成限流。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
