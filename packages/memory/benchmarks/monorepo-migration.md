@@ -471,6 +471,10 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 回执目录 `ts-persona-qwen202-native118.shMf5nI6` 的 `frozen-development-plan.json` SHA-256 为 `66915e19703c499ccb065e01c67d62e82ca792a14f74f838335879b7dbb0ce6d`，`launch-plan.json` 为 `2f1da84d101a0be8b9554f958d74b720b7a2544506c1eaa81db6a0bfc659f8e9`，`worker-contract.json` 为 `a9a4d2fa70e52f9a08ddc97bde8903a5e19555b58c2c82fe0eabd8a4bc44ea7f`，`result/batch.plan.json` 为 `597bb4a089336bba10e674938d6e46d9f127ce17fcdb64511872acd846bb8d41`。
 
+首个冻结位置已用原评估器 `a987cb5` 在离线快照上独立复判。**1/118** 题完成，**1/1** 对共同有效。TypeScript `1437923` 和同批原生 MemOS OSS **2.0.36** 均为 **1/1**，差 **0.00** 个百分点。首先核对批次计划、评估器提交、原生 worker 契约及共享限流，再用原生判分和收件验证器重放两侧结果，新增模型调用 **0**。原批次继续通过共享限流运行。
+
+快照 `ts-persona-qwen202-native-milestones.aags9Kis/prefix-001/paired.json` SHA-256 为 `d0a5929e91c340e126e136a0c9ba60814dbdd0eadbf498edac1f9f85f56c97c8`，同目录 `verified.json` 为 `ac0e794890bd534a4fd0d9c3ff0e2171179ae4e38c9998cf95396d8cf332c142`。控制器在 **10、25、50、100** 题及批次终态复判后续前缀，逐次核对已复判的原始逐题回执摘要。
+
 #### 2.0.2 统一预设的 LoCoMo 原生复验
 
 24 使用 TypeScript `1437923`、同一 `qwen38-27b@2.0.2` 冻结装配和 `2026-W52` 的八份公开开发历史。预检重新生成完整面板，**1,307** 道题的身份与顺序逐项匹配历史冻结题单。原生 MemOS OSS 前置检索 **1,307/1,307** 条齐全，核对了八份原始文件、实际出站查询摘要和共享模型配置。预检新增模型调用 **0**。候选从空状态执行形成与召回，整批候选归档复核后，逐历史重新验证两臂交付，使用原生提示和原裁判协议重新作答与判分。作答保留 **8,192** token 和原思考设置，裁判保留 **512** token 和原思考设置，每次派发一个题对，所有生成请求使用同一共享准入。
@@ -877,7 +881,11 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 | FactCon 32K 单跳 | 1 | 0/5 | 1,053 → 1,053 |
 | ReDial | 1 | 5/5 | 847 → 47,850 |
 
-复放记录 **20** 次嵌入和 **40** 次重排。回执 `ts-qwen202-paragraph-sections-replay.ebf5AqNR/verified.json` SHA-256 为 `e5544aac64b6dbd3bde6c3c9dba48767976acc0f90e8013e14146f5e17ff445f`，同目录 `plan.json` 为 `167210e05b29d23a2717ad3015874e7436c63d91ab87a89621a7bfc3d08a69bb`。ReDial 原生作答实验 `ts-qwen202-paragraph-sections-native-ab.PuBeYwuw` 已用原五题、同一原生模板和共享生成准入开始作答。实验成绩与统一预设主配对分别记录。
+复放记录 **20** 次嵌入和 **40** 次重排。回执 `ts-qwen202-paragraph-sections-replay.ebf5AqNR/verified.json` SHA-256 为 `e5544aac64b6dbd3bde6c3c9dba48767976acc0f90e8013e14146f5e17ff445f`，同目录 `plan.json` 为 `167210e05b29d23a2717ad3015874e7436c63d91ab87a89621a7bfc3d08a69bb`。
+
+从原冻结题序取该回放的全部五题，两臂轮换先作答。预检逐字复建统一预设的原生请求，两臂使用相同原生模板、问题、Qwen 模型、关闭思考、**300** 个作答 token 和共享生成准入。唯一变化是入模正文。**5/5** 对共同有效，两臂 Recall@5 均为 **0.00%**，差 **0.00** 个百分点（0 胜、5 平、0 负）。同题已复判的原生 MemOS OSS 归档为 **0.00%**，归属原统一预设原生配对批次。
+
+实验 `ts-qwen202-paragraph-sections-native-ab.PuBeYwuw` 的 `answer-plan.json` SHA-256 为 `99a4c7924f44e2f0690b1f1354ee1477579d0450ba0628e52e6adceb2c0d57b6`，`answer-verified.json` 为 `5f69a12f6d189fa71db94cf89cdd469658bf252b204423c0efe4b814ea40911d`。独立进程复算 **10** 项原生判分追加生成调用 **0**，`independent-verified.json` SHA-256 为 `a71b99b21706dbc046586dbb9ad24f78eac0d7f72b408e9ae2496b51e2b6b0d8`。
 
 #### EventQA 第五份历史的分段离线复判
 
