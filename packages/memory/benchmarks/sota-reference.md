@@ -1217,6 +1217,20 @@ LongMemEval-S 查询扩展开发轮共 118 道有效配对，两臂各答对 109
 24 另用跨任务冻结清单以 **48,000 字符、160 条** 单独运行三份公开开发历史。Advanced 及从新库原生写入和召回的 MemOS OSS 均 **2/3**，共同有效 **3/3**，差 **0.00 个百分点**，逐题持平。Advanced 召回 P95 **2.21 秒**、MemOS OSS **7.91 秒**。双方唯一共同失分来自单会话偏好题。按实际原生提示的正文摘要核验，Advanced 逐字交付了三条标注原话中的两条，MemOS OSS 没有完整逐字交付。语义转述另计。该轮与 60,000 字符结果分开，Maasv 仍仅有公开上下文重答可比。[统一清单和独立回执](README.md#统一预算的原生开发配对)
 
 
+### Cachly 原生评估包
+
+Cachly 发布 `cachly-aml-2026.12.28-booster28kb`，包括 Linux x86_64 压缩包和 CPU 容器。已下载压缩包、`run_config.json` 与 `LICENSE-EVALUATION.txt`，三份文件均通过发布摘要校验。评估许可覆盖在自管机器上运行原包以独立复核公开基准，禁止商业使用、修改和再分发。[发布包及校验清单](https://github.com/cachly-dev/OmniMemEval/releases/tag/cachly-aml-2026.12.28-booster28kb)
+
+| 文件 | SHA-256 |
+| --- | --- |
+| `cachly-aml-2026.12.28-booster28kb-linux-x64.tar.gz` | `5af0981e6cd439491dbe082d7c241f351108ef18806912cfad4ad84fa9e8cf94` |
+| `run_config.json` | `2eada0b4644f155bce160658032af5e19a231f040cad93c2dae9bee6c5e62c88` |
+| `LICENSE-EVALUATION.txt` | `ad52ccc15980f9ccb626086ba140fb9465cbfa083c98c03e5c84431c5b4e0397` |
+
+发布方使用 OmniMemEval `f3d8d35cfce8aead40e028eaea243f0fc25a162a`、`gpt-4.1-mini-2025-04-14` 作答和 `gpt-4o-mini-2024-07-18` 判分。LoCoMo **91.56%**（1,540 题）、LongMemEval-S **90.40%**（500 题）、BEAM 100K **75.70%**（400 题），三项均无跳题。配置使用了这些基准的公开题选型，发布方未使用独立留出。LongMemEval-S 同一公开重现表中，Maasv 为 **91.20%（456/500）**，仍缺该版本的可部署后端。[Cachly 运行记录与选型过程](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/cachly.md#2026-12-28-run) · [LongMemEval 重现表](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/benchmark_results/longmemeval.md)
+
+公开包用 Rust 实现原桥接协议。发布方验证了原生适配器的短历史写入与召回，逐题完整复现仍待验证。包内固定使用 `bge-m3` 和 `bge-reranker-v2-m3`，发布配置未提供 Conan 或 alime 的替换入口。原生部署复验需核对 `/health` 中的二进制摘要与配置，逐题检查写入及召回，并核对重排失败计数，防止超时后跳过重排影响比较。CPU 容器仅适合短历史预检，发布方使用 GPU 完成正式运行。后续若使用共用 Qwen 作答和判分，需单列辅助模型和上下文预算差异。当前只记录公开参照和包完整性。[服务说明与复验边界](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/cachly.md)
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
