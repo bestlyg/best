@@ -485,6 +485,10 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 首份历史的离线控制器按 **25、75、152** 对逐次复判。启动预检重建 **152** 题的原生检索输入，并独立核验首个已落盘题对的实际请求和判分，新增模型调用为 **0**。控制器每次复判核对已验证前缀与原批次逐题一致，继续使用原冻结候选上下文与 MemOS OSS 检索回执。目录 `ts-locomo-qwen202-first-native-milestones.IOrGtM1K` 的 `plan.json` SHA-256 为 `6ebd40c0f65c70454e9e721c8feb80f282b25fa9ffebcdf360a41b33cd5765dc`，`preflight.log` 为 `a26a819be5c8892c44492adc5695290e5e0181c353c9cc480a95dae58a22d72d`。
 
+首份历史 `conv-26` 的前 **25/152** 题已独立复判，**17/25** 对共同有效。TypeScript `1437923` **15/17（88.24%）**、同批原生 MemOS OSS **11/17（64.71%）**，差 **+23.53** 个百分点（5 胜、11 平、1 负）。**8** 道题至少一臂无效，候选和原生对照分别有 **2** 与 **7** 次作答因触及输出长度上限而无正文，其中一题双侧无效。按已知单侧判分计算，全部 **25** 题的差值界限为 **+8.00** 至 **+44.00** 个百分点。离线复判复算 **41** 项已完成原生作答，新增模型调用为 **0**。
+
+回执 `ts-locomo-qwen202-first-native-milestones.IOrGtM1K/prefix-025/verified.json` SHA-256 为 `871cb498bedf6f570700836f21508402475fb6c56cc0d3a7272e45222b3d820f`，对应原生快照 SHA-256 为 `653d89159956686b59399a8a0e5cce4f6a67b4bd6987e015426be0d120f2a356`。该前缀与 Counterparts Conan 的独立配对分别使用各自的共同有效分母。
+
 同一冻结候选 `1437923` 与原生 Counterparts Conan 补齐 `conv-26`、`conv-43` 两份完整公开开发历史。沿用已核验的原生检索，重新核对会话写入、存储、Conan 实际出站查询和 UTF-8 交付。**330/330** 个候选及原生对照上下文通过预检，排除 **0** 对，新增作答及裁判调用为 **0**。两臂使用相同原生提示和裁判逐题重新作答，通过原共享准入控制生成。已核验原生作答进程及首批落盘。
 
 首次启动混用了网关的原始字节摘要和原生计划的规范化 JSON 摘要，退出于作答前预检。续跑分别核对两种摘要，确认网关一致。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
