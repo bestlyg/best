@@ -477,6 +477,10 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 首份历史的离线控制器按 **25、75、152** 对逐次复判。启动预检重建 **152** 题的原生检索输入，并独立核验首个已落盘题对的实际请求和判分，新增模型调用为 **0**。控制器每次复判核对已验证前缀与原批次逐题一致，继续使用原冻结候选上下文与 MemOS OSS 检索回执。目录 `ts-locomo-qwen202-first-native-milestones.IOrGtM1K` 的 `plan.json` SHA-256 为 `6ebd40c0f65c70454e9e721c8feb80f282b25fa9ffebcdf360a41b33cd5765dc`，`preflight.log` 为 `a26a819be5c8892c44492adc5695290e5e0181c353c9cc480a95dae58a22d72d`。
 
+同一冻结候选 `1437923` 与原生 Counterparts Conan 补齐 `conv-26`、`conv-43` 两份完整公开开发历史。沿用已核验的原生检索，重新核对会话写入、存储、Conan 实际出站查询和 UTF-8 交付。**330/330** 个候选及原生对照上下文通过预检，排除 **0** 对，新增作答及裁判调用为 **0**。两臂使用相同原生提示和裁判逐题重新作答，通过原共享准入控制生成。已核验原生作答进程及首批落盘。
+
+首次启动在零调用预检中分别核验网关的原始字节摘要与原生计划的规范化 JSON 摘要时退出。续跑按各自原口径核对同一网关。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
+
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
 24 固定 TypeScript `1437923` 和同一 `qwen38-27b@2.0.2` 冻结装配，沿用 `2026-W52` 的 **120** 道公开开发题。预检重新生成题单和核对原顺序。按每份原始分片核验 **120/120** 条 MemOS OSS 检索及实际出站查询摘要、原历史入库、可见上下文、存储状态和共享模型收件。早期失败的第 **9、10、23、24、25** 题使用各自有原始溯源的恢复检索。分片保留原始字节，评分入口按待评分历史重新验证。预检新增模型调用 **0**。
@@ -1243,6 +1247,10 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 关闭思考的对照试验已在隔离目录完成预检，覆盖公开开发题单 `2026-W52` 的全部 **20** 组、**145** 位旅行者，以原生 Hy-Memory 配对。候选沿用冻结装配及引擎，执行器沿用已核验的候选检查点修复版本。两臂从空状态运行，使用原生提示、同一工具和共享限流，Agent 输出上限 **32,768** token、Agent 时限 **900** 秒、记忆时限 **1,800** 秒。协议逐组核对题单、模型、环境、原生对照和原评分器。此试验单独结算，原思考开启批次保留自己的有效分母。
 
 预检及排队均未产生模型调用。运行 `ts-travel-thinking-disabled-dev.oZhGbp1N/plan.json` 的 SHA-256 为 `169ac2d4f2aeb42caec0a90cb4768d0f6cfa03b30ea6787bbc8339876a5b5bbd`，`expected-protocols.json` 为 `f86eeb4a3219c7e17c8b2e831e4d213d2388e9a76a5065f18dfc363f010e9403`，`run-frozen-travel.py` 为 `f523378ea18df421d620b306bea1a84aea689b617216c94a133f625e8b122a6a`。控制器等待 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 结算。
+
+关闭思考试验的首组 **70** 已独立复判。原生评估器正常退出并保存 **7/7** 位旅行者的双臂回执。外层控制器在比对路径时退出，预期日志路径漏掉了组目录。续跑按首组原始回执所在的分片目录验证日志路径，其余协议字段逐项一致。TypeScript `aaf6190` 的 `qwen38-27b@2.0.1` 与同批原生 Hy-Memory 的官方 **PS、SPS、SR 均为 0.00%**，两臂各核验 **210** 次成功的工具调用响应，独立复算 **14** 次原生判分。复判新增模型调用 **0**，原始首组无须重新作答。
+
+首组原始 `group-70/shard-00/travel.json` 的 SHA-256 为 `2e23962137aa7986e32ccf83e557ec4080ba4da09ad6bc3c5f10a41d8222b333`。续跑 `ts-travel-thinking-disabled-native-continuation.oTSCcdl2/group-70-verified.json` 为 `1a87dc85660d2c19185707450d54a906ab4aa545e5ec5638a22b72c69a60d634`，同目录 `plan.json` 为 `3ab4b310162529edfe9db9290469cd4f5358c6e758d7b18ca4f61ee9206fbac0`。续跑按原题序进入组 **137**，剩余 **19** 组继续结算。
 
 组 **85** 的首轮原生补跑退出码为 **1**，**0/1** 组共同有效。原生 Hy-Memory 的 **7** 份网关收件有 **4** 份验证通过，另两次为空 `length`、一次为空 `stop`。最后同一出站请求的两次尝试分别为空 `length` 和空 `stop`，本组未产生可配对原生轨迹。隔离队列已接续组 **96**。`ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-85/first/shard-04/travel.json` SHA-256 为 `b49fc9589c2bf0ab508121408193240e6082f0679be3c498a3738f749331f1dc`，同分片 `travel-native-logs/hy-memory-gateway.jsonl` 为 `5355b053b8d58f7b6a4ae2810e68e548e433366484bcd8d3e615e399c20d9447`。
 
