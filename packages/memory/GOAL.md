@@ -42,7 +42,7 @@
 
 - `2.0.2` 的 PersonaMem-v2 **118** 道冻结公开开发题已进入原生配对。TypeScript `1437923` 与原生 MemOS OSS **2.0.36** 从空状态重新形成及作答。预检逐项核对题序、作答顺序和原生 worker 契约，新增模型调用 **0**。本批只控制自己的单个 worker，生成请求使用评估机已在用的共享限流。尚无复判成绩。[PersonaMem-v2 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-personamem-v2-原生复验)
 
-- `2.0.2` 的 LoCoMo 已复核 TypeScript `1437923` 在八份公开开发历史中的 **1,307/1,307** 份候选上下文。原生 MemOS OSS 的 **1,307/1,307** 条检索已通过独立预检。首份历史的 **152/152** 道题通过实际查询溯源检查，两臂已使用同一原生提示进入评分。[LoCoMo 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-locomo-原生复验)
+- `2.0.2` 的 LoCoMo 已复核 TypeScript `1437923` 在八份公开开发历史中的 **1,307/1,307** 份候选上下文。原生 MemOS OSS 的 **1,307/1,307** 条检索已通过独立预检。首份历史的 **152/152** 道题通过实际查询溯源检查，两臂已使用同一原生提示进入评分。首份历史的 **25、75、152** 对离线复判检查点已启动，首对回执通过流程验证。[LoCoMo 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-locomo-原生复验)
 
 - `2.0.2` 的 LongMemEval-S 完整公开开发复验覆盖原冻结 **120** 题。原生 MemOS OSS 检索 **120/120** 条通过独立预检，核对了原始历史、实际出站查询、存储及模型收件，新增模型调用 **0**。TypeScript `1437923` 已进入从空状态形成及召回，候选历史完整落盘后逐份进入原生作答和独立复判。[LongMemEval-S 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-longmemeval-s-原生复验)
 

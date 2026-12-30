@@ -475,6 +475,8 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 回执目录 `ts-locomo-qwen202-native1307.C8TtjZgL` 的 `plan.json` SHA-256 为 `e3262989b23d4747e52ab5c3ae9488cde3beaca12c05370205dc4a4f86f47ca4`，`run.py` 为 `d90a4015583b16362310f01dafd0692fb3039d9917e1058f791a790d1d31821b`，`archive-proof.json` 为 `9a5dab78a05438ce4f2359869b61b55443204794c1c22cfab9fcea94e2f7a335`，首份历史 `check-00.json` 为 `c0c496f6f4906f017630bfef1d68535754d3abed8f9776738a6b0b2dd2bd1fe3`。
 
+首份历史的离线控制器按 **25、75、152** 对逐次复判。启动预检重建 **152** 题的原生检索输入，并独立核验首个已落盘题对的实际请求和判分，新增模型调用为 **0**。控制器每次复判核对已验证前缀与原批次逐题一致，继续使用原冻结候选上下文与 MemOS OSS 检索回执。目录 `ts-locomo-qwen202-first-native-milestones.IOrGtM1K` 的 `plan.json` SHA-256 为 `6ebd40c0f65c70454e9e721c8feb80f282b25fa9ffebcdf360a41b33cd5765dc`，`preflight.log` 为 `a26a819be5c8892c44492adc5695290e5e0181c353c9cc480a95dae58a22d72d`。
+
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
 24 固定 TypeScript `1437923` 和同一 `qwen38-27b@2.0.2` 冻结装配，沿用 `2026-W52` 的 **120** 道公开开发题。预检重新生成题单和核对原顺序。按每份原始分片核验 **120/120** 条 MemOS OSS 检索及实际出站查询摘要、原历史入库、可见上下文、存储状态和共享模型收件。早期失败的第 **9、10、23、24、25** 题使用各自有原始溯源的恢复检索。分片保留原始字节，评分入口按待评分历史重新验证。预检新增模型调用 **0**。
