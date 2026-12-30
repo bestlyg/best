@@ -40,7 +40,7 @@
 
 - `2.0.2` 的 FactCon 32K 单跳已完成 **100/100** 道冻结公开开发题的原生配对和独立复判。TypeScript `1437923` 的 SubEM **94/100（94.00%）**，同批原生 agentmemory **82/100（82.00%）**，差 **+12.00** 个百分点（15 胜、82 平、3 负）。前 **50** 对的原始快照和作答归档摘要逐项一致。两臂 **200** 份原生请求逐字复建，**200** 项判分全部复算。262K 单跳与多跳各 **100** 题按各自题单继续结算。[FactCon 三项原生复验](benchmarks/monorepo-migration.md#202-统一预设的-factcon-三项原生复验)
 
-- `2.0.2` 的 ReDial 全量复验已核验 **200/200** 条原生 MemOS OSS 检索，预检零新增模型调用。前 **50/200** 题已独立复判，**50/50** 对共同有效。TypeScript `1437923` 的官方 Recall@5 为 **8.00%**，同批原生 MemOS OSS 为 **10.00%**（**−2.00** 个百分点，1 胜、47 平、2 负）。[ReDial 统一预设原生配对](benchmarks/memoryagentbench-redial-transfer-report.md#202-统一预设的-redial-原生配对)
+- `2.0.2` 的 ReDial 已核验 **200/200** 条原生 MemOS OSS 检索。前 **100/200** 题独立复判完成，**100/100** 对共同有效。TypeScript `1437923` 的 Recall@5 为 **10.33%**，同批原生 MemOS OSS 为 **14.67%**，按原始分数差 **−4.33** 个百分点（4 胜、86 平、10 负）。前 **50** 题的快照与原生作答摘要逐项一致，全部 **200** 份原生请求和判分均已复核。[ReDial 统一预设原生配对](benchmarks/memoryagentbench-redial-transfer-report.md#202-统一预设的-redial-原生配对)
 
 - `2.0.2` 的 DBBench **151** 题对原生 SkillNudge + streamICL 已进入评分。ALFWorld **120** 局已通过原生工作进程和完整题序预检，等待两条现有 ALFWorld 批次结束。两项使用同一冻结预设，预检均为零模型调用。[DBBench 与 ALFWorld 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-dbbench-和-alfworld-原生复验)
 
@@ -48,7 +48,7 @@
 
 - `2.0.2` 的 LoCoMo 已复核 TypeScript `1437923` 在八份公开开发历史中的 **1,307/1,307** 份候选上下文。原生 MemOS OSS 的 **1,307/1,307** 条检索已通过独立预检。首份历史的 **152/152** 道题通过实际查询溯源检查，两臂已使用同一原生提示进入评分。首份历史的 **25、75、152** 对离线复判检查点已启动，首对回执通过流程验证。[LoCoMo 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-locomo-原生复验)
 
-- LoCoMo 的 TypeScript `1437923` 与原生 Counterparts Conan 已开启 **2** 份冻结公开开发历史的 **330** 题双臂重答。预检核对 **330/330** 对候选和原生对照上下文，排除 **0** 对，新增作答调用 **0**。两臂按相同原生提示、裁判及共享限流评分。Counterparts Conan 和 MemOS OSS 各按本批回执结算。[原生强对照复验](benchmarks/monorepo-migration.md#202-统一预设的-locomo-原生复验)
+- LoCoMo 的 TypeScript `1437923` 与原生 Counterparts Conan 在两份冻结公开开发历史共 **330** 题的原生配对中，前 **25/330** 题已独立复判。**25/25** 对共同有效，TypeScript **24/25（96.00%）**，同批原生 Counterparts Conan **22/25（88.00%）**，差 **+8.00** 个百分点（2 胜、23 平、0 负）。按同一原生模板复算 **50** 份作答及判分收件。MemOS OSS 的统一预设批次独立结算。[原生强对照复验](benchmarks/monorepo-migration.md#202-统一预设的-locomo-原生复验)
 
 - `2.0.2` 的 LongMemEval-S 完整公开开发复验覆盖原冻结 **120** 题。原生 MemOS OSS 检索 **120/120** 条通过独立预检，核对了原始历史、实际出站查询、存储及模型收件，新增模型调用 **0**。TypeScript `1437923` 已进入从空状态形成及召回，候选历史完整落盘后逐份进入原生作答和独立复判。[LongMemEval-S 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-longmemeval-s-原生复验)
 

@@ -489,6 +489,8 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 首次启动混用了网关的原始字节摘要和原生计划的规范化 JSON 摘要，退出于作答前预检。续跑分别核对两种摘要，确认网关一致。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
 
+Counterparts Conan 配对的前 **25/330** 道冻结开发题已独立复判。**25/25** 对共同有效，TypeScript `1437923` **24/25（96.00%）**、同批原生 Counterparts Conan **22/25（88.00%）**，差 **+8.00** 个百分点（2 胜、23 平、0 负）。离线核对原计划、题序、交付摘要及原生作答顺序，逐臂复算 **50** 份作答及判分收件，新增模型调用为 **0**。回执 `ts-locomo-qwen202-counterparts-prefix25.xGl8ga0l/verified.json` SHA-256 为 `5077e55c615e4fc920f29030b75fe7ca28b72172e6ce176509660b42c702f040`。
+
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
 24 固定 TypeScript `1437923` 和同一 `qwen38-27b@2.0.2` 冻结装配，沿用 `2026-W52` 的 **120** 道公开开发题。预检重新生成题单和核对原顺序。按每份原始分片核验 **120/120** 条 MemOS OSS 检索及实际出站查询摘要、原历史入库、可见上下文、存储状态和共享模型收件。早期失败的第 **9、10、23、24、25** 题使用各自有原始溯源的恢复检索。分片保留原始字节，评分入口按待评分历史重新验证。预检新增模型调用 **0**。
