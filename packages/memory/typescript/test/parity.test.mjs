@@ -141,6 +141,59 @@ test("linked passage path scores retain the earlier evidence within a shared pas
   await assert.rejects(() => selected(malformed), /Invalid path relevance scores/);
 });
 
+test("linked passage line context expands only the offered line after path scoring", async () => {
+  const space = new SpaceRef("tenant", "line-context");
+  const line = "harbor cedar. Batch log 📄.";
+  const notes = [`${line}\nUnrelated header.`, "cedar violet", "violet atlantic", "harbor plum", "plum forest"];
+  const refs = notes.map((_, i) => new SourceRef(space, "inline", String(i), "1"));
+  const passages = new Map(refs.map((ref, i) => [
+    refKey(ref),
+    { ref, chunks: [{ startChar: 40, endChar: 40 + notes[i].length, text: notes[i] }] },
+  ]));
+  passages.get(refKey(refs[0])).chunks.unshift({ startChar: 0, endChar: 7, text: "Minutes" });
+  const calls = [];
+  const scorer = {
+    async score(_query, texts) {
+      calls.push(texts);
+      return texts.map((text) => text.endsWith("violet atlantic") ? 1 : 0);
+    },
+  };
+  const options = { anchors: 2, links: 3, hops: 2, maxPathPassages: 3, pathScoreMaxChars: 768 };
+  const ordinary = new LinkedPassageFilter(options, { pathScorer: scorer });
+  const plain = await ordinary.select("harbor", passages);
+  const key = refKey(refs[0]);
+  assert.deepEqual(plain.get(key), [{ startChar: 40, endChar: 40 + "harbor cedar.".length }]);
+
+  const registry = builtinRegistry().register(
+    { pluginId: "fixture.scorer", port: "scorer", validate: (value) => value },
+    () => scorer,
+  );
+  const limit = [...line].length;
+  const runtime = await new PluginRuntime(registry, [
+    { name: "scorer", pluginId: "fixture.scorer" },
+    {
+      name: "path",
+      pluginId: "linked.passages",
+      options: { anchors: 2, links: 3, hops: 2, max_path_passages: 3, path_score_max_chars: 768, line_context_chars: limit },
+      dependencies: { path_scorer: "scorer" },
+    },
+  ]).start();
+  try {
+    const filter = runtime.get("path", "passage_filter");
+    const expanded = await filter.select("harbor", passages);
+    assert.deepEqual([...expanded.keys()], [...plain.keys()]);
+    assert.deepEqual(expanded.get(key), [{ startChar: 40, endChar: 40 + line.length }]);
+    assert.deepEqual(calls[1], calls[0]);
+  } finally {
+    await runtime.close();
+  }
+
+  const bounded = new LinkedPassageFilter({ ...options, lineContextChars: limit - 1 }, { pathScorer: scorer });
+  assert.deepEqual(await bounded.select("harbor", passages), plain);
+  assert.deepEqual(calls[2], calls[0]);
+  assert.throws(() => new LinkedPassageFilter({ lineContextChars: -1 }), /nonnegative character limit/);
+});
+
 test("term windows preserve slice scoring and tie order across overlapping windows", () => {
   function sliceWindows(text, weights, { width, overlap, limit }) {
     const candidates = [];

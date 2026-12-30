@@ -521,6 +521,7 @@ export class LinkedPassageFilter implements PassageFilter {
   readonly diversifyLinks: boolean;
   readonly diversifyLinkOrigins: boolean;
   readonly features: PassageFeatures;
+  readonly lineContextChars: number;
   readonly maxPathPassages?: number;
   readonly pathScoreMaxChars: number;
 
@@ -540,6 +541,10 @@ export class LinkedPassageFilter implements PassageFilter {
     this.diversifyAnchors = options.diversifyAnchors ?? false;
     this.diversifyLinks = options.diversifyLinks ?? false;
     this.diversifyLinkOrigins = options.diversifyLinkOrigins ?? false;
+    this.lineContextChars = options.lineContextChars ?? 0;
+    if (!Number.isSafeInteger(this.lineContextChars) || this.lineContextChars < 0) {
+      throw new RangeError("Passage line context must be a nonnegative character limit");
+    }
     this.maxPathPassages = options.maxPathPassages;
     this.pathScoreMaxChars = options.pathScoreMaxChars ?? 0;
     if ((deps.pathScorer !== undefined) !== (this.maxPathPassages !== undefined)) {
@@ -572,6 +577,7 @@ export class LinkedPassageFilter implements PassageFilter {
       span: TextSpan;
       tokens: Set<string>;
       text: string;
+      chunk: PassageChunk;
     }[] = [];
     const frequency = new Map<string, number>();
 
@@ -590,6 +596,7 @@ export class LinkedPassageFilter implements PassageFilter {
             },
             tokens,
             text,
+            chunk,
           });
           for (const t of tokens) frequency.set(t, (frequency.get(t) ?? 0) + 1);
         }
@@ -777,10 +784,20 @@ export class LinkedPassageFilter implements PassageFilter {
     for (const i of [...selected].sort((a, b) => a - b)) {
       const u = units[i];
       const list = out.get(u.key) ?? [];
-      list.push(u.span);
+      list.push(this.lineContextChars ? this.withLineContext(u.span, u.chunk) : u.span);
       out.set(u.key, list);
     }
     return out;
+  }
+
+  private withLineContext(span: TextSpan, chunk: PassageChunk): TextSpan {
+    const localStart = span.startChar - chunk.startChar;
+    const localEnd = span.endChar - chunk.startChar;
+    const start = localStart > 0 ? chunk.text.lastIndexOf(NL, localStart - 1) + 1 : 0;
+    const newline = chunk.text.indexOf(NL, localEnd);
+    const end = newline === -1 ? chunk.text.length : newline;
+    if (codePointLength(chunk.text.slice(start, end)) > this.lineContextChars) return span;
+    return { startChar: chunk.startChar + start, endChar: chunk.startChar + end };
   }
 
   private async selectPaths(
