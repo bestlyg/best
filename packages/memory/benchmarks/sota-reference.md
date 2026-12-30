@@ -1270,6 +1270,10 @@ LongMemEval-S 的同题原生配对已完成并独立复判，冻结题序前 **
 
 第 **4–8** 题的 **5/5** 份 Cachly 原生检索和删除收件均通过独立核验。评分预检此前把两个服务实例的搜索计数当成同一条连续序列，在开始作答前退出。第 **4** 题原实例的计数为 **1**，第 **5–8** 题的隔离实例从 **0** 开始，依次为 **1、2、3、4**。恢复版评分器逐件核对第 **4** 题沿用的请求、响应和健康检查摘要，其余按第二个服务实例计数。两段合计仍核验全部 **5** 份原生请求及上下文。评分器只在候选上下文和原生作答协议逐字匹配时复用已经独立复判的候选作答。此次 **5/5** 份候选原生交互通过预检，可逐题复用，Cachly 作答已启动。原生检索 `ts-cachly-native-retrieval-longmemeval-04-08-v2.c8eju4hK/verified.json` 的 SHA-256 为 `e0758558e2096dc8156346dcec5fe1fb2f89c31225fd103e6ae0725e805dacaf`，新评分计划 `ts-cachly-native-score-longmemeval-04-08-v3.k0sEkQVE/scoring/plan.json` 为 `a62ee5b57d24c39360c7389f7e5c8a1bdfb7336fbaee9e9617cc199a170f7f3f`。
 
+第 **4–8** 题独立复判 **5/5** 对共同有效，TypeScript `1437923` 和同批原生 Cachly 均为 **4/5（80.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。逐题复用 **5** 份已验证的 BestMemory 作答，共核验 **10** 项原生作答交互及 **20** 份作答与裁判收件，独立复判新增生成调用 **0**。`ts-cachly-native-score-longmemeval-04-08-v3.k0sEkQVE/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `4f56e7842747bc9ec46a733162a3a29083f4a433278a70b40686466e65d10436`，`scoring/native.json` 为 `4a861bd46e66b663239737996bba8d9f3e29361b08fb7aca316a4ae373ea4386`。
+
+两段逐项核对冻结候选、模型、准入、提示及判分协议、输出上限和 Cachly 发布资产，覆盖前 **8** 个不同的公开开发用例。合计 **8/120** 题均共同有效，候选 **6/8（75.00%）** 对同环境原生 Cachly **7/8（87.50%）**，差 **−12.50** 个百分点（0 胜、7 平、1 负）。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
