@@ -881,6 +881,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 原生目录 `ts-infbench-character-frozen-dev.vrlxNsLr` 的 `plan.json` SHA-256 为 `fb687f588fb8550f9bf972ab0529872ae64d2585ee71a970ce28080bd9d92513`，同目录 `native.py` 为 `14ab5dcfa9e8e941ef5e46f454a65056d09dfc2b2ab55290747c74f7de700cac`，首题 `question-001/verified-inputs.json` 为 `70c9daa6686a7b4a6548dae15d3f264bfdeeb305507705ac3a2221f82696e5fd`。全池分数待结算。
 
+全池第 **1–3** 题均已独立复判，**3/3** 对共同有效。TypeScript `274ff2e` 的平均 F1 为 **23.60%**，同批原生 MemOS OSS 为 **17.21%**，差 **+6.39** 个百分点（2 胜、0 平、1 负）。三题逐条核对冻结顺序、原生检索及共同有效作答。复判绑定 **6** 项原生判分，复算未新增模型调用。目录 `ts-infbench-character-frozen-prefix03.Z3kjL3Gv` 下，`verified.json` SHA-256 为 `becb20b3ad3bcd7d946e9366eae4d5f4e7fe070e37929af34b4fee2d8f3269b8`，`audit.py` 为 `ea5614a9d95cf1647d8a0a7408ecba23f6fe3010d6217935b38f87013d6a77d0`。控制器按原顺序进入第 **4** 题。
+
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
 默认分组离线复放了 **56** 次逐请求核验的摘要，在第 **57** 次请求定位到 **11,385** 字符的原输入。按冻结模型和相同请求摘要隔离复验，**1,024** 和 **2,048** token 两档都以 `length` 结束。用回移植 `274ff2e` 启用条件式 **4,096** token 重试，保留原分组、提示、原生检索、限流及判分。该补跑经远端模拟回归和 **56** 次零模型重建通过预检，已进入原生配对。离线复放 `ts-infbench-window13-default-formation-replay.cxavy649/verified.json` SHA-256 为 `8035b09f0d4f99af89df429d858a7924a3b7dc66e412d710ad87699f10104f19`。边界复验 `ts-infbench-window13-default-summary-boundary.Q63dQw2X/verified.json` 为 `1aa6ffc7f7f4400079f4518fee6858146006321b72041722f781f0e25f6bde14`，补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/plan.json` 为 `76e3db14525ebeab20075272ed1c37938b4efb8241b92dc76a432b3a620d3ebd`。
@@ -1384,11 +1386,13 @@ OSBench 已复判的 **55** 条轨迹对应 **148** 条实际工具观察。技�
 
 #### 在固定预算内保留轨迹中段
 
-TypeScript `action.skill_window.processor` 新增选配 `distribute_trace_steps`。当轨迹超出字符预算时，先保留首尾，再选取最大空档的中点。输出仍按动作发生顺序，原有工具观察截取规则继续生效。如果分布选材可容纳的步数更少，则使用首尾选材。完整可容纳的轨迹沿用原序。回归覆盖跨空间读权限和工具观察撤回。
+TypeScript `action.skill_window.processor` 新增选配 `distribute_trace_steps`。当轨迹超出字符预算时，先保留首尾，再选取最大空档的中点。输出仍按动作发生顺序，原有工具观察截取规则继续生效。如果分布选材可容纳的步数更少，则使用首尾选材。完整可容纳的轨迹沿用原序。回归覆盖读取范围收窄和工具观察撤回。
 
 24 用相同的 **120** 条 ALFWorld 和 **55** 条 OSBench 冻结轨迹，对照首尾选材与新选配。ALFWorld 更改 **43/120** 条轨迹，保留 **120/120** 条首步与末步。**168** 个此前未交付的步骤进入技能形成上下文，**149** 个此前已交付的步骤被替换，总计 **1,133→1,152** 步。每条轨迹最长内部缺口的总和由 **255** 步减至 **52** 步，三段均有入模动作的轨迹由 **113/120** 增至 **120/120**。字符总量 **263,537→263,531**。OSBench 两臂 **55** 条轨迹及 **148** 步逐字一致。此处测量技能形成输入，原生成功率待配对评估，新增模型调用为 **0**。
 
 实验脚本与实际 SDK 的回放统计逐字一致。实际 SDK 回执 `ts-action-trace-span-sdk-replay.sZvT3p9k/result.jsonl` SHA-256 为 `7b365e872a60cb6df70707cf40860fc096b42e2135f925f3a5f5c2d4b8cc1706`，编译模块 `memory/plugins/experience.mjs` 为 `20ee213e0fdfb2a2ba0d43d4aa8b89f061678fc715e382e96d2d3a744e4fa4eb`。TypeScript **72** 项、Python／跨语言集成 **451** 项及 **80** 个子测试通过。
+
+ALFWorld 原生配对在先前配置 `7bcada8` 上只回移植本策略和开启选配，冻结候选为 `ac106b4`。预检核对训练验证集摘要，确认此次 **20** 局的场景索引与用于回放的 **120** 条历史无交集。题序、同批原生 SkillNudge + streamICL、原生提示、模型、工具和共享限流沿用既有协议。控制器已通过零作答调用的准备检查，等待余量观察批次和周期技能复验完成。目录 `ts-alfworld-distributed-skill-traces.G1UNONxA` 下，`plan.json` SHA-256 为 `54013972f463275e45a41a926031efc4043bc0febdad82fe968aef32e0d0b24d`，`source.patch` 为 `c9e566512edf11e21d34381cd8a1732eefbde6f37b6b065727963b4a5c811b36`，`preflight.log` 为 `de139da8a1078165a8617adc26a3d17cdc0d15081ab8eb56d84b0ffb5b69682c`。
 
 #### ALFWorld 原生评估收官对账
 
