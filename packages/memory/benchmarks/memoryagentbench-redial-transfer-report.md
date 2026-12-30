@@ -560,3 +560,7 @@ TypeScript `1437923` 的 `qwen38-27b@2.0.2` 使用与 EventQA、FactCon 和 OSBe
 前 **100/200** 题已完成独立复判，**100/100** 对共同有效。TypeScript `1437923` 的官方 Recall@5 为 **10.33%**，同批原生 MemOS OSS 为 **14.67%**，按未舍入分数差 **−4.33** 个百分点（4 胜、86 平、10 负）。新增 **50** 对为 **12.67% 对 19.33%**（3 胜、39 平、8 负）。前 **50** 道的原始快照与逐题作答归档摘要逐项一致。独立进程逐字复核 **200** 份原生请求、复算 **200** 项原生判分，新增模型调用 **0**。
 
 `ts-qwen202-redial-memos-prefix100-v2.Gr7ANolK/redial/verified.json` SHA-256 为 `725520e547fedfc32f94459e903c96ef0a082ad8a2cc4a04f25720b3126b13f5`，同目录快照 `redial.json` 为 `6823069cb90a2d2066ba709125ec641cd0c2973e6f8e9b22caa96b5eac27f2a3`。
+
+`2.0.2` 全量 **200/200** 题均为共同有效。TypeScript `1437923` 的 Recall@5 为 **13.17%**，同批原生 MemOS OSS **15.25%**，差 **−2.08** 个百分点（16 胜、162 平、22 负）。前 **100** 题的原始行与逐题作答归档摘要逐项一致。离线进程按官方模板复建 **400** 份实际请求并复算 **400** 项原生判分，新增模型调用 **0**。
+
+`ts-redial-qwen202-native200.ubuEkyVG/redial.json` SHA-256 为 `07389b50c6b38368f5158b8bb50579d3046bbad324ac7fec49c53c5fe1ddb03c`，同目录 `independent-native.json` 为 `94f98a8c97bcd7083bdd43aeaddf6e223ed69ca22f6c72ce14fe671f4bdcded8`。原生请求复核 `ts-qwen202-redial-memos-exact200.Q9TPgZpD/redial/verified.json` 为 `341d4744af225827a13d94800a943bb5d4155c1d4ee53d5e0830012cbb3043b9`。
