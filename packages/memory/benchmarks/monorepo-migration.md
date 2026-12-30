@@ -1251,11 +1251,21 @@ Shopping 评估入口在执行下一臂前和提交整组检查点后确认原�
 
 #### 冻结组 1 候选恢复
 
-Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨迹、真实成交价和网关收件已完整落盘。原冻结候选和长上下文在既有检查点中均无有效整组回执。接续进程沿用 TypeScript `950d17e` 的原装配、原生提示、工具和共享限流，在独立回环商店只补跑组 **1** 的候选臂，再以同一冻结官方评分器复算两侧购买步骤。原进程继续运行。已核对原冻结调度、候选检查点和原生 MAGE 原件，组 **1** 的新候选结果待复判。
+Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨迹、真实成交价和网关收件已完整落盘。原冻结候选和长上下文在既有检查点中均无有效整组回执。接续进程沿用 TypeScript `950d17e` 的原装配、原生提示、工具和共享限流，在独立回环商店只补跑组 **1** 的候选臂，再以同一冻结官方评分器复算两侧购买步骤。原进程继续运行。已核对原冻结调度、候选检查点和原生 MAGE 原件。
 
 `ts-shopping-frozen-group001-candidate.HiUZ564Y` 的 `plan.json` SHA-256 为 `72f2f8cc681c68ad389dc2a1042ce3438a6baaf1a8dc514ec8968de31077841c`，组内候选入口 `run-one-candidate.py` 为 `b9845c5698bcbd778d0732f4a49161f1b9bd4ea242f150a835b85fe211f13156`。原 MAGE 的 `mage-001/native-audit.json` 为 `4ea4e72bcdf59869540ee5f686d8f7564cb6570d70217bee7cd7e7a0099a3727`。
 
+组 **1** 已完成独立复判，**6/6** 步共同有效。TypeScript `950d17e` 的 PS 为 **41.67%**，同环境原生 MAGE 为 **0.00%**，两侧 SR 均为 **0%**。离线复核 **12** 项原生奖励和 **252** 份原生 MAGE 网关响应，逐步 **5 胜、1 平、0 负**。目录 `ts-shopping-frozen-group001-candidate.HiUZ564Y/pair-001` 的 `verified.json` SHA-256 为 `e7fd44cb7d5368be16d14b001dda450ba88dd88c7c7d8dd711885f130a53b1eb`，`paired-official.json` 为 `b76f1c12fc4cd8b80d0892139a3ff5923573174998e004c5856c41fd14565cec`。
+
+按共同官方评分器对已验证的组 **72、21、1** 复算。三组的冻结协议、候选装配与评分环境摘要一致，已覆盖 **3/20** 组、**18/18** 步。等组 PS 为 **37.22% 对原生 MAGE 20.37%**（**+16.85** 个百分点），SR 均为 **0%**，逐步 **11 胜、4 平、3 负**。总账逐步复算 **36** 项奖励，新增模型调用为 **0**。目录 `ts-shopping-frozen-coverage-after001.sC6CB0LD` 中，`verified.json` 的 SHA-256 为 `ccc999b639f16443deb4411c1138976c2d2ba8d30a644a352a049e8d77fbf883`，`audit.py` 为 `77779ab124177d78562383ed9c0530207ee966ecd1a5fbb850328b4669934661`。
+
 组 **133** 已保存有效冻结候选臂。隔离补跑核对候选检查点的 **7** 份原生日志、MAGE 原运行的商店拒绝连接日志及现有冻结题目。独立预检生成与原生 MAGE 原契约逐字一致的回执，新增模型调用为 **0**。接续进程等待组 **1** 的独立商店释放，仅补组 **133** 的原生 MAGE，再按原官方评分器复算同题两臂。原队列继续运行。`ts-shopping-frozen-group133-mage.H8trlwbn/plan.json` SHA-256 为 `db41b1f8ff0dd294aa2aba18d94ef87fcc8aa71948aed34c56da2b49058e1987`，`preflight-133/contract.json` 为 `32abead02976442a368beed80e16d40fdf03042764c30a9bca9546da8f322b07`。
+
+#### 冻结组 131 候选恢复
+
+原 MAGE 队列已成功关闭组 **131**，保存六步原生轨迹、真实成交价和网关审计。冻结候选检查点该组无有效作答。隔离控制器从同一冻结题序、检查点、装配、原生提示、工具和共享限流准备补齐候选，保留其他组的有效回执。控制器先等待组 **133** 的独立商店释放；若主候选队列已保存完整的组 **131** 作答，则核验并使用该归档。预检新增模型调用为 **0**。
+
+目录 `ts-shopping-frozen-group131-candidate.Tp3EgtEq` 的 `plan.json` SHA-256 为 `2455f76fc0a94f43a0d863139c51b7ac0da3eb3fb7dec165330f988d54b199d9`。原队列 `mage-131/native-audit.json` 为 `8931ea68b5b3483e300e6591fb36063db59101baded651b128b697a3dcbe35e9`，`mage-131/contract.json` 为 `8b32218db17b0a87fd466e559dfbbf73ba7290dec6b1bf47a7f1ae9054e26449`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
