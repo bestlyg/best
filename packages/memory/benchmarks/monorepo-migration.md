@@ -479,7 +479,7 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 同一冻结候选 `1437923` 与原生 Counterparts Conan 补齐 `conv-26`、`conv-43` 两份完整公开开发历史。沿用已核验的原生检索，重新核对会话写入、存储、Conan 实际出站查询和 UTF-8 交付。**330/330** 个候选及原生对照上下文通过预检，排除 **0** 对，新增作答及裁判调用为 **0**。两臂使用相同原生提示和裁判逐题重新作答，通过原共享准入控制生成。已核验原生作答进程及首批落盘。
 
-首次启动在零调用预检中分别核验网关的原始字节摘要与原生计划的规范化 JSON 摘要时退出。续跑按各自原口径核对同一网关。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
+首次启动混用了网关的原始字节摘要和原生计划的规范化 JSON 摘要，退出于作答前预检。续跑分别核对两种摘要，确认网关一致。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
 
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
@@ -1089,6 +1089,8 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 全池第 **15** 题已独立复判，共同有效 **1/1**，TypeScript `274ff2e` F1 **50.00%**，同批原生 MemOS OSS **13.82%**（**+36.18** 个百分点）。核对前 **14** 对的作答、检索及预检摘要一致。累计 **15/100** 题复判，**15/15** 对共同有效，平均 F1 **30.84% 对 13.69%**（**+17.15** 个百分点，12 胜、0 平、3 负）。汇总新增模型调用为 **0**。原队列在第 **16** 题等待重叠的分组消融。回执 `ts-infbench-character-frozen-prefix15.wwKd5rgx/verified.json` SHA-256 为 `9a56a0cecf9e85bb557c68cc80dd961ac3d9f7958c657f8123d53cdb1c36a114`，第 **15** 题独立复判为 `c22f7386a905286de5899a8d35a5703c2317402ae5f0825fab416d8458966bf7`。
 
 另做同配置汇总，将全池原队列的第 **1–15** 题与分组消融的第 **16–20** 题字符预算臂按原题序合并。逐题核对两批的引擎、装配、完整题单、切片、共享生成限流、原生检索、双臂作答与公开题身份，纳入固定窗口内的全部字符预算配对。**20/100** 道位置已覆盖，**20/20** 对有效。TypeScript `274ff2e` 平均 F1 **32.10%**，各题同批原生 MemOS OSS **15.77%**，差 **+16.33** 个百分点（15 胜、0 平、5 负）。汇总新增模型调用 **0**，全池原队列的独立进度仍为 **15/100**。复核 `ts-infbench-character-matched-prefix20.0JIOa3QO/verified.json` SHA-256 为 `b06d3faaf6bb43ce8221a9dab78d467742b2bafffad4baf85e35876b4e6b91c5`。
+
+全池原队列第 **16–20** 题均已独立复判。前 **15** 对原生回执、检索及输入核验逐项一致，第 **12** 题沿用已验证的隔离恢复。新增 **5/5** 对共同有效，候选 **4** 胜、**1** 负。原队列累计 **20/100** 题已复判，**20/20** 对共同有效，TypeScript `274ff2e` 平均 F1 **31.90%**，同期原生 MemOS OSS **12.63%**，按未舍入分数相差 **+19.26** 个百分点（16 胜、0 平、4 负）。本次汇总新增模型调用 **0**。目录 `ts-infbench-character-frozen-prefix20.HSFgN2Qx` 的 `verified.json` SHA-256 为 `04ae83a04f6975d94e7e6ffd7e7300a720ac9bd9afb5983121f752ed210d5f5c`，`audit.py` 为 `56ab7cd26cce5ca575166e8faae2e3067a306ee8173b1b3c178ffc6cde687b99`。原队列继续处理第 **21** 题。
 
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
