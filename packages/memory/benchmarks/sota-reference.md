@@ -1263,6 +1263,10 @@ LongMemEval-S 的同题原生配对已完成并独立复判，冻结题序前 **
 
 第 **4–8** 题已通过原生写入及请求预检，沿用原发布镜像、权重、适配器和原题序。检索进程 `ts-cachly-native-retrieval-longmemeval-04-08.EJThmw9W` 已进入写入阶段，同目录 `plan.json` 为 `b6cfe6eda6aa9f52de1cdc435236692723a0abcf90faa2323cd87413d9b7c17c`。评分进程 `ts-cachly-native-score-longmemeval-04-08.hozoCuPX` 等待该段原生独立检索验证，随后核对已归档的 BestMemory 作答与裁判请求，逐题校验匹配后复用候选回执。
 
+第 **4** 题的检索和删除已完整归档。下一份历史写入收到 HTTP **503** 后，发布客户端按原策略重发同一请求。评估校验器已提前推进预期请求序号，重发被错误拦截。修复后仅在该请求成功返回时推进序号，仍逐项校验原请求摘要。合成 **503** 回归通过，同一请求重发成功后才接受下一份冻结请求。
+
+检索从新目录 `ts-cachly-native-retrieval-longmemeval-04-08-v2.c8eju4hK` 隔离继续，预检的 `plan.json` 与原计划逐字一致。沿用原镜像、权重与发布适配器，并复用第 **4** 题已验签的原始检索、删除和健康检查收件，仅重新运行第 **5–8** 题。新的评分控制器 `ts-cachly-native-score-longmemeval-04-08-v2.vQfskxxB` 等待五份原生检索完成独立核验后再开始作答。此轮尚无新增配对分数。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
