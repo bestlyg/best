@@ -873,6 +873,8 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 继续冻结原题序第 **16–20** 题，两种分组均使用同一 `274ff2e` 检出与有条件的 **4,096** token 摘要重试。试验保持原生提示、模型、检索协议、交付预算、评分和共享限流，按题序奇偶交替两个分组的先行顺序。控制器 `ts-infbench-characters-16-20.WsB5z6js` 已启动，等待第 **13–15** 题控制器终态以及后续各题原生检索。计划 SHA-256 为 `7fc8dfdf711485d7275f8d13a2c8d58ee981b18f0ed28efddce6e3b120fb704a`。
 
+第 **16** 题字符预算分组完成 **1/1** 对有效配对。TypeScript `274ff2e` 的 F1 为 **48.98%**，同批原生 MemOS OSS 为 **18.25%**，差 **+30.73** 个百分点。候选作答以 `length` 结束，归档正文与对照作答均通过官方 F1 复判。两种分组的离线输入核验逐字段一致，默认分组仍在形成。目录 `ts-infbench-characters-16-20.WsB5z6js/question-016/character_budget` 下，`independent-native.json` 的 SHA-256 为 `befed48cee0877b11eaff20025cc6875b8f62bf47a894e1cf6c3a9df811dd0a3`，原始 `infbench.json` 为 `f3c6938dba64645a567f8aa1e248682af5e79aa236aba81dae3b01103cad6434`，`verified-inputs.json` 为 `7728231becf0bfe39f81d9b61c3df17e952846920b8bb315e7fdb7d63f6eafa1`。
+
 同一字符预算配置 `274ff2e` 已按原 `2026-W53/dev-pool` 顺序启动完整 **100** 题原生配对。候选继续使用 **48,000** 字符交付预算、原生提示和有条件的 **4,096** token 摘要重试。同批 MemOS OSS 使用通过实际出站查询、存储和模型收件核验的原生检索回执。两臂沿用冻结模型、共享生成限流和官方 F1 判分。第 **1** 题通过零作答调用的输入预检，控制器已进入原生评分，逐题保留独立复判和检索排除原因。到达第 **16** 题时等待同窗口的分组消融结算，再继续全池题序。
 
 原生目录 `ts-infbench-character-frozen-dev.vrlxNsLr` 的 `plan.json` SHA-256 为 `fb687f588fb8550f9bf972ab0529872ae64d2585ee71a970ce28080bd9d92513`，同目录 `native.py` 为 `14ab5dcfa9e8e941ef5e46f454a65056d09dfc2b2ab55290747c74f7de700cac`，首题 `question-001/verified-inputs.json` 为 `70c9daa6686a7b4a6548dae15d3f264bfdeeb305507705ac3a2221f82696e5fd`。全池分数待结算。
@@ -1017,9 +1019,11 @@ EventQA 的原生检索停在已验证的 **200/500** 条，第三份历史未�
 
 修正状态参数后，在新的隔离目录逐项核对五组冻结题单、候选装配、原生提示、工具、模型、限流及双方超时设置。新旧协议在归一化各自的日志目录后逐字段一致。组 **85** 的冻结原生驱动已开始运行。续跑目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq` 中，`plan.json` SHA-256 为 `47de86f94d058e559a77bfe4a301a9d1bc45a6206ebbb427605b35ea9bc78384`，`launch-recovery.json` 为 `09a7725d1f6e2af53edf4ff6d9a4403930487795d8dc5b017c5edfe536770197`，`run.py` 为 `fbc1071cff2d04e76265606d059faa458705481977320e7b2b83ae8c9481fe63`。
 
-组 **85** 与 **96** 的首轮及接续回执已独立核对，两个组各 **0/7** 对共同有效。组 **85** 的 TypeScript 在同一请求上两次返回空 `length`，Hy-Memory 先后返回空 `length` 和空 `stop`，候选检查点未生成。组 **96** 两次运行的候选生成收件逐字一致，原生 Hy-Memory 在每次运行各有一份请求两次返回空 `length`。两组的原生 Agent 输出上限均为 **32,768** token，开启思考，传输时限为 **900** 秒。第 **222** 组按原顺序继续评分。
+组 **85** 与 **96** 的首轮及接续回执已独立核对，两个组各 **0/7** 对共同有效。组 **85** 的 TypeScript 在同一请求上两次返回空 `length`，Hy-Memory 先后返回空 `length` 和空 `stop`，候选检查点未生成。组 **96** 两次运行的候选生成收件逐字一致，原生 Hy-Memory 在每次运行各有一份请求两次返回空 `length`。两组的原生 Agent 输出上限均为 **32,768** token，开启思考，传输时限为 **900** 秒。第 **222** 组的首轮与对照续跑另行记录。
 
 独立核对 `ts-travel-85-96-frozen-failure-audit.ZN6hPVAc/verified.json` 的 SHA-256 为 `9910bc2dadd43cccd6a1ddb8f7a03b19584ccb622b46ca82d20b8e57bba3d9d7`，绑定首两组的原始回执、各臂最后两次生成收件及第 **96** 组的候选检查点，新增模型调用为 **0**。
+
+组 **222** 首轮 **0/7** 对有效。TypeScript 已完成作答并保存检查点；原生 Hy-Memory 对同一请求先后返回空 `length` 和空 `stop`。已核对首轮的冻结协议和两次请求摘要。控制器已进入对照续跑阶段，载入首轮候选检查点。原始目录 `ts-travel-unattempted-frozen-recovery-v2.k1HN11bq/group-222/first` 的分片 `travel.json` SHA-256 为 `62e1d7112c2d6345579f97bea84ea8fa7ab183cf3a03e38994cdc56cde1676ad`，`candidate-arm.json` 为 `79bf7be1528ee10ecf035d657c2881a6ef8b55fb51c982a562c089a59b5c9aa8`，Hy-Memory 网关日志为 `45350476f83eca3a624ab7eb731c70612f1c717e5b0b5d6e069f974eeac14539`。
 
 #### Travel 两臂关闭 Agent 思考的完整开发试验
 
