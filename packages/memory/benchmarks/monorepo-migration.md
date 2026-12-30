@@ -441,6 +441,8 @@ EventQA 复验使用五份冻结公开开发历史共 **500** 题，TypeScript �
 
 第三份历史 **100/100** 对有效，候选 **85/100**、同批原生 MemOS OSS **80/100**（12 胜、81 平、7 负）。累计 **300/500** 题独立复判，**300/300** 对共同有效。候选 **249/300（83.00%）**、同批原生 MemOS OSS **244/300（81.33%）**，差 **+1.67** 个百分点（31 胜、243 平、26 负）。前 **200** 道原始快照、请求归档摘要及逐题判分一致。逐字核对两臂全部 **600** 份原生作答请求和各臂上下文，复算 **600** 项官方 SubEM，新增模型调用为 **0**。回执 `ts-eventqa-qwen202-offline-checkpoint.p6Q5CwSL/verified.json` SHA-256 为 `5816f89a71345c910a87267eea94028050736effc99b7a5ebe42f1f3275b6edc`，同目录原始快照 `eventqa-full.json` 为 `5766c0526032143f50784d1777f57e22674f62ae1101982365eed280cb9c247d`。
 
+第四份历史 **100/100** 对有效，候选 **85/100**，同批原生 MemOS OSS **88/100**（7 胜、83 平、10 负）。累计 **400/500** 题独立复判，**400/400** 对共同有效。TypeScript `1437923` **334/400（83.50%）**，同批原生 MemOS OSS **332/400（83.00%）**，差 **+0.50** 个百分点（38 胜、326 平、36 负）。前 **300** 题的原始快照、归档摘要和逐题判分保持一致。全部 **800** 份实际请求逐字匹配原生模板，**800** 项原生判分复算，新增模型调用 **0**。回执 `ts-eventqa-qwen202-offline-prefix400.tOK1Sjah/verified.json` SHA-256 为 `0655a8f92c14a4d50bcd4385176631fd1db028729156d7ab7dec0f0a6cf91a49`，同目录冻结快照为 `b4a295fdc3d6ec78e3d79a40f7ad5130b9f981024915bf931d91e0cde3d43596`。
+
 MemoryAgentBench 常规归档复判现会用原生召回正文和官方模板逐字核对 MemOS OSS 的实际作答请求。24 复放上述 EventQA 的 **100** 对和 ReDial 的 **25** 对，核验 **125** 份 MemOS OSS 原始请求并复算两臂共 **250** 项原生判分，新增模型调用为 **0**。回执 `ts-mab-memos-native-request-check.r9PaPjTY/audit.json` SHA-256 为 `273a52265094807f96246ac53be37fb228c61b1560a4fa3d5045871ff4880763`。
 
 OSBench 使用同一 `2.0.2` 冻结预设、`2026-W53` 的完整公开开发题序 **150** 题和原生 SkillNudge + streamICL。预检核对原生运行器、适配器、工具镜像、环境、辅助模型和共享生成限流，新增模型调用 **0**。控制器等待三个已排队的 OSBench 批次完成，再从空状态运行双臂并重放动作评分。目录 `ts-osbench-qwen202-native150.GbkFwrXz` 的 `plan.json` SHA-256 为 `c039be2d077db8d80b474668a2f3bf8722e686380ed9fe7445f57fe76728aa5f`，`run.py` 为 `4323a6a5316e0153729f5966867ba0e818060f84b0f69dee4373934a84dba999`。两项均使用公开开发题单，统一预设、旧版及实验选配按各自冻结配置结算。独立留出继续封存。
@@ -462,6 +464,8 @@ FactCon 32K 单跳复判扩展至前 **25/100** 题，原 **10** 份快照和原
 完整作答回执 `ts-factcon-qwen202-native300.HlLeDX70/factcon-sh32k/factcon-sh32k.json` 的 SHA-256 为 `31e3259396f2f97657f32ec90350ecffa30c20719fa83e99e2e424228493b842`，常规离线复判 `independent-native.json` 为 `dbbe67e39985706dffd93cba0f1d8d82401156325e9136819c27cbdac59dc191`。原生提示独立复核 `ts-qwen202-factcon-sh32k-native-exact100-v2.ttW9dXCt/factcon-sh32k/verified.json` 为 `80fc13121a507b567a37be7c08d52e1653a6fb8375c983db94def374a6343bc2`。262K 单跳和多跳的回执分别结算。
 
 262K 单跳全量复判 **100/100** 对有效。TypeScript `1437923` 的官方 SubEM 为 **94/100（94.00%）**，同批原生 agentmemory 为 **71/100（71.00%）**，差 **+23.00** 个百分点（26 胜、71 平、3 负）。原生评分回执 `ts-factcon-qwen202-native300.HlLeDX70/factcon-sh262k/factcon-sh262k.json` SHA-256 为 `11a67bba8b2f8e929c67638897fd1e84e86250172eded8472a286a40ae0c71d4`，独立复判 `independent-native.json` 为 `e0413c0ab6bc5936bf466c1c5545cc2f7d8dcdbbcfabc86b611e96accb308fdb`。多跳使用原任务配置继续结算。
+
+262K 多跳前 **50/100** 题已独立复判，**50/50** 对共同有效。TypeScript `1437923` 的 SubEM 为 **3/50（6.00%）**，同批原生 agentmemory **1/50（2.00%）**，差 **+4.00** 个百分点（3 胜、46 平、1 负）。逐字重建 **100** 份原生请求，复算 **100** 项原生判分，新增模型调用 **0**。回执 `ts-factcon-qwen202-mh262k-prefix50.53TjLSZ9/verified.json` SHA-256 为 `10e3745b3e50e2a9be7ce9bbd968b8dc0a2c88551e78f9a7f92b77f6b0cc4cf1`，同目录原始快照为 `f90fb8c2cc8841a9c999e5403b98466471469c665dbfc8531583a3f35ac60a02`。
 
 #### 2.0.2 统一预设的 DBBench 和 ALFWorld 原生复验
 
@@ -504,6 +508,8 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 Counterparts Conan 配对的前 **25/330** 道冻结开发题已独立复判。**25/25** 对共同有效，TypeScript `1437923` **24/25（96.00%）**、同批原生 Counterparts Conan **22/25（88.00%）**，差 **+8.00** 个百分点（2 胜、23 平、0 负）。离线核对原计划、题序、交付摘要及原生作答顺序，逐臂复算 **50** 份作答及判分收件，新增模型调用为 **0**。回执 `ts-locomo-qwen202-counterparts-prefix25.xGl8ga0l/verified.json` SHA-256 为 `5077e55c615e4fc920f29030b75fe7ca28b72172e6ce176509660b42c702f040`。
 
 Counterparts Conan 配对扩展至前 **100/330** 题。前 **25** 题原评分协议、题序及逐题回执保持一致。**96/100** 对共同有效，TypeScript `1437923` **87/96（90.63%）**、同批原生 Counterparts Conan **84/96（87.50%）**，差 **+3.13** 个百分点（4 胜、91 平、1 负）。离线复核 **197** 份实际作答及判分，新增模型调用 **0**。回执 `ts-locomo-qwen202-counterparts-prefix100.NaTVqQw7/verified.json` SHA-256 为 `1340be1c8e4ee738874176ce09441d56e872bca4753fa169a6718965b924b8bd`。
+
+Counterparts Conan 配对的 **152/330** 道冻结前缀已独立复判，覆盖 `conv-26` **80/152** 道与 `conv-43` **72/178** 道。**147/152** 对共同有效，TypeScript `1437923` **137/147（93.20%）**，同批原生 Counterparts Conan **128/147（87.07%）**，按未舍入分数差 **+6.12** 个百分点（10 胜、136 平、1 负）。两份历史分别为 **71/77 对 65/77** 和 **66/70 对 63/70**。核对前 **100** 道原评分协议、题序及回执逐项一致，复核 **300** 份原生作答和判分收件，新增模型调用 **0**。回执 `ts-locomo-qwen202-counterparts-prefix152.Fb5zYukC/verified.json` SHA-256 为 `9bbbf6b1b11d51bc1bc7e8584a16f3ea20896eeed79bd2783ec2416578ec6782`。
 
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
@@ -2054,6 +2060,10 @@ OSBench 离线复核 `ts-osbench-final-source-cap-replay37.Bhsja2jy/verified.jso
 
 - 全量原生评分 `ts-fact-ranked-path-full.vIXv4krd/verified-native.json` SHA-256 为 `e9f99f6d49b0a31ae38fc9911b5edbf64e39a058fa32c5373d1dc05f1aad43af`。
 - 独立复核 `ts-fact-ranked-path-full-audit.1ZN9u5Zc/verified.json` SHA-256 为 `7a7929e97a621a41c3fbefe51fa3e02955327e2b890ca54bc67add6c365d415b`，同目录 `outside-initial-screen.json` SHA-256 为 `f4a6bdf5f224390e91f9b6fa8af7f3f4c80a1cc60908b3336a741a447e8a0df3`。
+
+对历史整链重排批次做了独立输入复核。从原始题面和已形成事实的谓词频次逐题重建 **100/100** 份关系目录，按冻结图检索回执重建 **100/100** 份路径提案。宿主传给 TypeScript 的提案包含主体、关系和遍历方向。在评分参考值替换为占位值、评分函数禁用的情况下，两个候选臂的 **200/200** 份原生作答请求内容一致。其中 **93** 份实际使用不同召回正文的作答请求已用原网关收件核对。
+
+另从 TypeScript 事实夹具中移除逐题预期出处，以同一冻结 `eb831f9` 从空状态复放 **18,332** 个来源和 **16,841** 条事实。逐一核对并复用 **61** 份原重排收件，**100/100** 题两臂的路径选择、引用和正文均与原回执一致，新增模型调用 **0**。该核查覆盖这次冻结试验的输入和交付，沿用此前单份公开开发历史的分数与选配边界。回执 `ts-fact-ranked-path-input-provenance.tAMi9k5A/verified.json` SHA-256 为 `e40b9f2a8cb652da486b3590bbf1a3a0f8a92b8c315ef2f9bc385d87936867ab`，复放正文和路径 `recall.json` 为 `0e6c6a2dd88b86b9567a2794adf53fe99b1f7da100777200ba1d77c991310c82`。
 
 ### TypeScript FactCon 262K 多跳事实路径回放（2026-12-28）
 
