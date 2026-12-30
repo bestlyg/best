@@ -142,10 +142,10 @@ class LayerContractTests(unittest.IsolatedAsyncioTestCase):
                     report = app.layer_contracts()
                     self.assertTrue(report.ok, report.summary())
                     if preset == "qwen38-27b":
-                        self.assertEqual(app.describe()["version"], "2.0.1")
+                        self.assertEqual(app.describe()["version"], "2.0.2")
                         self.assertEqual(
                             app.describe()["config_sha256"],
-                            "04808f60af21eda69e209796e6c02f89909262d30d65b95db29c776948d8e376",
+                            "68ecb583e0c65bded91cefa0e569af3d87c2fd69edf2e69f2b0379fe2dc6f4a3",
                         )
                         self.assertIn("fact", report.produced_layers)
                         self.assertIn("profile_evolution", report.produced_layers)
@@ -175,7 +175,7 @@ class LayerContractTests(unittest.IsolatedAsyncioTestCase):
 
         dual = _DualEmbedding()
         async with BestMemory(
-            preset="qwen38-27b@2.0.1",
+            preset="qwen38-27b@2.0.2",
             embedding=dual,
             model=_DummyModel(),
             reranker=CrossEncoderRanker(dual, max_candidates=160),

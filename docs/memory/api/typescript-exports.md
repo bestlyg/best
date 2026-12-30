@@ -256,8 +256,8 @@
 | `SemanticSceneRepairProcessor` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/formation.mts#L339) |
 | `SentenceSpanContext` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L310) |
 | `SentenceWindowLocator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L123) |
-| `SessionCohesionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L525) |
-| `SessionCohesionOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L517) |
+| `SessionCohesionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L630) |
+| `SessionCohesionOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L623) |
 | `SessionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L442) |
 | `SessionCrossEncoderRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1376) |
 | `SessionOrderedFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L992) |

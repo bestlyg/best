@@ -33,7 +33,7 @@ dependencies = { delegate = "session_cohesion" }
 
 [bindings.session_cohesion]
 plugin_id = "session_cohesion.compose"
-options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096, min_opening_ratio = 0.4 }
+options = { max_sessions = 8, max_followups = 6, max_session_chars = 4096, require_tool_result = true }
 dependencies = { store = "store", delegate = "composer", passthrough = "ordered_excerpts" }
 
 [bindings.long_focused_shortlist]

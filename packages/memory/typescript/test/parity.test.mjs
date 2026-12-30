@@ -149,11 +149,11 @@ test("builtinRegistry and coreRegistry expose full plugin catalog and presets", 
   assert.equal(hits.length, 1);
   assert.match(hits[0].text, /Aurora/);
   assert.equal(QWEN_PRESET.name, "qwen38-27b");
-  assert.equal(QWEN_PRESET.version, "2.0.1");
-  const qwenApp = await new BestMemory({ preset: "qwen38-27b@2.0.1" }).start();
+  assert.equal(QWEN_PRESET.version, "2.0.2");
+  const qwenApp = await new BestMemory({ preset: "qwen38-27b@2.0.2" }).start();
   t.after(() => qwenApp.close());
   assert.equal(qwenApp.describe().preset, "qwen38-27b");
-  assert.equal(qwenApp.describe().version, "2.0.1");
+  assert.equal(qwenApp.describe().version, "2.0.2");
   assert.equal(qwenApp.describe().targetModel, "qwen38_27b_junlian_tp4");
   assert.deepEqual(qwenApp.describe().extends, ["advanced@1.0.0"]);
   assert.ok(recommendedConfig().bindings.some((b) => b.pluginId === "rrf.fusion"));
@@ -692,6 +692,44 @@ test("vector recall projects real chunk offsets after supplementary Unicode char
   assert.deepEqual(hit.spans, item.spans);
 });
 
+test("tool-gated session cohesion is independent of how hosts number messages", async (t) => {
+  const space = new SpaceRef("t", "ordinal-encoding");
+  const access = new AccessContext("t", "agent", [space], [space]);
+  const request = createRecallRequest({ access, query: "archive status", budget: 500, limit: 4 });
+  const refs = ["a-start", "b-start", "a-result", "b-result"]
+    .map((id) => new SourceRef(space, "inline", id, "1"));
+  const sessions = ["a", "b", "a", "b"];
+  const roles = ["user", "user", "tool", "tool"];
+  const texts = ["Inspect the first archive", "Inspect the second archive",
+    "First archive available", "Second archive unavailable"];
+  for (const ordinals of [[0, 0, 1, 1], [0, 2, 1, 3], [1, 1, 2, 2]]) {
+    await t.test(ordinals.join(","), async () => {
+      const store = new SQLiteSemanticStore();
+      const app = await new BestMemory({ store }).start();
+      try {
+        await app.engine.observe(access, space, refs.map((ref, i) => ({
+          ref, speaker: roles[i], text: texts[i],
+          occurredAt: "2025-01-01T00:00:00Z",
+          locator: { session: sessions[i], ordinal: ordinals[i], role: roles[i] },
+        })));
+        const observed = await app.engine.readEvidenceBatch(access, refs);
+        const byId = new Map(observed.map((item) => [item.ref.sourceId, item]));
+        const ranked = refs.map((ref) => byId.get(ref.sourceId));
+        const composer = new SessionCohesionComposer(store, new BudgetComposer(), { requireToolResult: true });
+        const paired = await composer.compose(request, ranked);
+        assert.deepEqual(paired.map((item) => item.ref.sourceId), ["a-start", "a-result", "b-start", "b-result"]);
+        const narrow = createRecallRequest({ ...request, allowedRefs: refs.slice(0, 2) });
+        const unchangedOrder = await composer.compose(narrow, ranked);
+        assert.deepEqual(unchangedOrder.map((item) => item.ref.sourceId), refs.map((ref) => ref.sourceId));
+        const permitted = await app.engine.recall(access, "archive", 500, { limit: 4, allowedRefs: narrow.allowedRefs });
+        assert.deepEqual(new Set(permitted.map((item) => refKey(item.ref))), new Set(narrow.allowedRefs.map(refKey)));
+      } finally {
+        await app.close();
+      }
+    });
+  }
+});
+
 test("unified v2 passage filters and composers (long_source, cross_encoder, linked, source_projection, session_cohesion, retained_neighbor, session)", async (t) => {
   const store = new SQLiteSemanticStore();
   t.after(() => store.close());
@@ -711,13 +749,13 @@ test("unified v2 passage filters and composers (long_source, cross_encoder, link
           ref,
           speaker: o === 0 ? "user" : "assistant",
           text: `Session ${s} turn ${o} discussing launch checklist item ${s}-${o}`,
-          locator: { session: `sess-${s}`, ordinal: o },
+          locator: { session: `sess-${s}`, ordinal: o, role: o === 0 ? "user" : "tool" },
         },
       ]);
     }
   }
   const evs = await app.engine.readEvidenceBatch(access, refs);
-  // Put all ordinal=0 turns first to trigger opening-ratio flood gate
+  // Interleave session starts before their tool results.
   const flooded = [evs[0], evs[2], evs[4], evs[1], evs[3], evs[5]];
   const req = createRecallRequest({
     access,
@@ -743,7 +781,7 @@ test("unified v2 passage filters and composers (long_source, cross_encoder, link
   const cohesion = new SessionCohesionComposer(
     store,
     base,
-    { maxSessions: 8, maxFollowups: 6, maxSessionChars: 4096, minOpeningRatio: 0.4 },
+    { maxSessions: 8, maxFollowups: 6, maxSessionChars: 4096, requireToolResult: true },
     orderedExcerpts,
   );
   const delivered = await cohesion.compose(req, flooded);
@@ -1156,7 +1194,7 @@ test("the reference preset resolves the same bindings in SDK and assessment brid
     return JSON.parse(result.trim());
   };
   assert.match(init("qwen38-27b@0.0.0").error.message, /Unknown preset/);
-  const preset = "qwen38-27b@2.0.1";
+  const preset = "qwen38-27b@2.0.2";
   const model = { async complete() { return {}; } };
   const embedding = { async embed(values) { return values.map(() => [1]); } };
   await using sdk = await new BestMemory({ preset, model, embedding }).start();

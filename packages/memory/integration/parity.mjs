@@ -76,7 +76,7 @@ const req = createRecallRequest({
 const cohesion = new SessionCohesionComposer(
   store,
   new BudgetComposer(),
-  { maxSessions: 8, maxFollowups: 6, maxSessionChars: 4096, minOpeningRatio: 0.4 },
+  { maxSessions: 8, maxFollowups: 6, maxSessionChars: 4096, requireToolResult: true },
   new SessionComposer(
     store,
     new SessionComposer(

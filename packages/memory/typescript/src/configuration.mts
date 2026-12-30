@@ -15,6 +15,7 @@ import { MemoryView, type ViewPlan, type ViewStrategy } from "./views.mjs";
 import { validateLayerContracts } from "./layer-graph.mjs";
 import type { Model, PairScorer } from "./ports.mjs";
 import { CrossEncoderRanker } from "./plugins/retrieval-base.mjs";
+import { QWEN_PRESET } from "./presets.mjs";
 export interface Preset {
   name: string;
   version: string;
@@ -52,12 +53,7 @@ export function resolvePreset(
   const catalog = new Map<string, Preset>(
     builtins.map((name) => [name, { name, version: "1.0.0", extends: "" }]),
   );
-  catalog.set("qwen38-27b", {
-    name: "qwen38-27b",
-    version: "2.0.1",
-    extends: "advanced@1.0.0",
-    targetModel: "qwen38_27b_junlian_tp4",
-  });
+  catalog.set(QWEN_PRESET.name, QWEN_PRESET);
   for (const p of extensions) {
     if (
       !p.name ||

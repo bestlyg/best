@@ -3,7 +3,7 @@ import SequenceDiagram from "../../../theme/SequenceDiagram"
 
 # qwen38-27b：在线画像与混合检索
 
-`qwen38-27b@2.0.1` 是 Python 预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
+`qwen38-27b@2.0.2` 是 Python 与 TypeScript 的在线预设，继承 [advanced 在线版](./advanced-online)，目标模型标识为 `qwen38_27b_junlian_tp4`。它提供的是组件配置，不会下载模型，也不替应用验证真实网关返回的模型身份。
 
 [分层架构图](#architecture) · [记忆分层](#layers) · [执行流程](#flow) · [全部插件与参数](#bindings) · [检查运行配置](#verify)
 
@@ -78,7 +78,7 @@ BestMemory(preset="qwen38-27b", model=model, embedding=embedding, reranker=ranke
 from best_memory import resolve_config
 
 for injected in (False, True):
-    cfg = resolve_config(preset="qwen38-27b@2.0.1", host_ranker=injected, environ={})
+    cfg = resolve_config(preset="qwen38-27b@2.0.2", host_ranker=injected, environ={})
     ids = {b.name: b.plugin_id for b in cfg.bindings}
     print(len(ids), ids["ranker"], ",".join(cfg.eager_processors))
 ```
@@ -99,6 +99,6 @@ for injected in (False, True):
 
 ## TypeScript 装配与评测回执
 
-在 Node 24 运行 `new BestMemory({ preset: "qwen38-27b@2.0.1", model, embedding, scorer }).start()`。SDK、DSH 和评测桥从同一套预设绑定开始。DSH 可叠加插件开关，评测桥可应用显式 TOML 覆盖。通过 `describe().bindings`、DSH 插件面板和评测回执核对实际绑定。适配器的后台形成节奏由宿主设置。
+在 Node 24 运行 `new BestMemory({ preset: "qwen38-27b@2.0.2", model, embedding, scorer }).start()`。SDK、DSH 和评测桥从同一套预设绑定开始。DSH 可叠加插件开关，评测桥可应用显式 TOML 覆盖。通过 `describe().bindings`、DSH 插件面板和评测回执核对实际绑定。适配器的后台形成节奏由宿主设置。 `session_cohesion.compose` 在本次排序中找到可见的工具结果（由宿主标记 `locator.role = "tool"`）和同会话其他候选时，为该会话补交上下文。选择会话只读取会话归属和可见候选，来源编号用于其他需要顺序的策略。
 
 评测桥会拒绝未知版本。缺少能力的离线运行会记录降级原因，离线回执应独立统计。对包含覆盖项的运行，比较配置摘要、运行时和模型标识。过往 Python 回执保留原预设及运行时。

@@ -59,9 +59,9 @@ class _NeedleScorer(PairScorer):
 async def test_cross_language_registry_and_unified_v2_parity():
     docs = [
         {"id": "s0_o0", "speaker": "user", "text": "Aurora launch checklist step alpha", "locator": {"session": "sess-0", "ordinal": 0}},
-        {"id": "s0_o1", "speaker": "assistant", "text": "Confirmed step alpha and beta", "locator": {"session": "sess-0", "ordinal": 1}},
+        {"id": "s0_o1", "speaker": "assistant", "text": "Confirmed step alpha and beta", "locator": {"session": "sess-0", "ordinal": 1, "role": "tool"}},
         {"id": "s1_o0", "speaker": "user", "text": "Launch checklist for service gamma", "locator": {"session": "sess-1", "ordinal": 0}},
-        {"id": "s1_o1", "speaker": "assistant", "text": "Service gamma verified", "locator": {"session": "sess-1", "ordinal": 1}},
+        {"id": "s1_o1", "speaker": "assistant", "text": "Service gamma verified", "locator": {"session": "sess-1", "ordinal": 1, "role": "tool"}},
     ]
     flood_order = ["s0_o0", "s1_o0", "s0_o1", "s1_o1"]
     long_text = chr(10).join(
@@ -134,7 +134,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
         ]
         assert py_hits == ts["bm25Hits"]
 
-        # 3. SessionCohesionComposer opening flood ordering matches Python
+        # 3. SessionCohesionComposer tool evidence ordering matches Python
         evs = {
             e.ref.source_id: e
             for e in await app.engine.read_evidence_batch(access, list(refs.values()))
@@ -153,7 +153,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
             app.engine.store,
             BudgetComposer(),
             config=SessionCohesionConfig(
-                max_sessions=8, max_followups=6, max_session_chars=4096, min_opening_ratio=0.4
+                max_sessions=8, max_followups=6, max_session_chars=4096, require_tool_result=True
             ),
         )
         py_cohesion_ids = [

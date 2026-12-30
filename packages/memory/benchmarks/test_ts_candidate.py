@@ -194,7 +194,7 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
             async with app:
                 self.assertEqual(app.assembly["engine_runtime"], "typescript")
                 self.assertEqual(app.assembly["preset"], "qwen38-27b")
-                self.assertEqual(app.assembly["preset_version"], "2.0.1")
+                self.assertEqual(app.assembly["preset_version"], "2.0.2")
                 self.assertIn("execution_memory", app.runtime.ports)
 
                 space = SpaceRef("eval", "ts-smoke")
@@ -301,7 +301,7 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
         async with candidate.open_candidate(args, selection, embedding, model=model) as (app, _, assembly):
             self.assertEqual(assembly["engine_runtime"], "typescript")
             self.assertEqual(assembly["preset"], "qwen38-27b")
-            self.assertEqual(assembly["preset_version"], "2.0.1")
+            self.assertEqual(assembly["preset_version"], "2.0.2")
 
 
     async def test_frozen_candidate_requires_the_realized_typescript_assembly(self) -> None:

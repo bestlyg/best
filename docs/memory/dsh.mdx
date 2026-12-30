@@ -7,7 +7,7 @@
 启用插件后，DSH 界面会新增两个原生入口，组件全部复用 DSH 主题与原生 UI 控件：
 
 1. **左侧栏 →「记忆配置」**（`sidebar.panellist` / `main`，标识 `best-memory`），精简为 5 个全局配置页（所有引擎设置统一保存在 `global.toml`，不再割裂多份配置）：
-   - **概览与配置**：顶部展示实时引擎与 DB 运行状态及「重建引擎实例」；支持一键切换四种预设（`离线全文 default`、`混合检索 recommended`、`高级演化 advanced`、`Qwen38-27B 官方评估预设 qwen38-27b@2.0.1`）、宿主开关、记忆数据隔离粒度（`workspace` / `session` / `shared`）与召回预算参数。
+   - **概览与配置**：顶部展示实时引擎与 DB 运行状态及「重建引擎实例」；支持一键切换四种预设（`离线全文 default`、`混合检索 recommended`、`高级演化 advanced`、`Qwen38-27B 官方评估预设 qwen38-27b@2.0.2`）、宿主开关、记忆数据隔离粒度（`workspace` / `session` / `shared`）与召回预算参数。
    - **模型与存储**：配置 OpenAI 兼容的 LLM、Embedding 与 Reranker 连接；管理本地 SQLite / 内存主库与向量索引 DB（支持自定义路径、`max_chunks_per_ref`、一键「同步增量向量索引」与「全量重建向量索引」）；并支持接入外部向量库（Qdrant / Milvus v2 / 通用 HTTP 向量服务）及远端 BestMemory HTTP 服务（支持一键连通性测试）。
    - **插件管理**：完整展示当前 TypeScript 内置插件（含 7 个目录与视图插件，按 10 个分组与 48 个端口分类）及生效状态（`已开启 · 预设` / `已开启 · 手动` / `已禁用 · 手动` / `未启用`），支持筛选与直接开关（写入 `enabled_plugins` / `disabled_plugins`）。
    - **记忆浏览器**：内置「查看空间」切换器（仅切换数据视角，支持按工作区/会话/全局共享浏览），明确拆分为 **AI 视图（只读 VFS）**（`MemoryViewVolume` 授权目录树与纯净 Markdown 正文，与 AI / 沙盒挂载 `/memory` 所见完全一致）、**真实存储（宿主管理）**（SQLite `versions` 全量记录含历史/已撤回版本、`claims`/证据链/原文坐标元数据互跳以及 `memory.node.sqlite3`、`vectors.node.sqlite3`、`bodies/*.md` 物理落盘查看，支持切换「当前空间 / 全部空间」，绝不暴露给 AI）、**召回与写入调试** 以及 **AI 上下文预览**（逐字展示 `best-memory:context` 系统提示注入正文与模拟提问自动召回）。

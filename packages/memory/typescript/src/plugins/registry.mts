@@ -60,6 +60,7 @@ import {
   TreeConsolidator,
   TypePolicy,
   opt,
+  validateAllowedKeys,
 } from "./common.mjs";
 import {
   LocalDirectoryProvider,
@@ -1815,7 +1816,10 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
       {
         pluginId: "session_cohesion.compose",
         port: "composer",
-        validate: passthrough,
+        validate: (raw) => {
+          validateAllowedKeys(raw, ["max_sessions", "max_followups", "max_session_chars", "require_tool_result"]);
+          return raw;
+        },
         requires: ["store", "delegate"],
         optional: ["passthrough"],
       },
@@ -1827,8 +1831,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
             maxSessions: opt<number>(cfg, "max_sessions", 8),
             maxFollowups: opt<number>(cfg, "max_followups", 6),
             maxSessionChars: opt<number>(cfg, "max_session_chars", 4096),
-            minOpeningRatio: opt<number>(cfg, "min_opening_ratio", 0),
-            openingProbeLimit: opt<number>(cfg, "opening_probe_limit", 30),
+            requireToolResult: opt<boolean>(cfg, "require_tool_result", false),
           },
           deps.passthrough as EvidenceComposer | undefined,
         ),

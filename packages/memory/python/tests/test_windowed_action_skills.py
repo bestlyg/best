@@ -291,7 +291,7 @@ class WindowedActionSkillsTests(unittest.IsolatedAsyncioTestCase):
         merged = merge_engine_config(asdict(base), tomllib.loads(toml_path.read_text(encoding="utf-8")))
 
         async with BestMemory(
-            preset="qwen38-27b@2.0.1",
+            preset="qwen38-27b@2.0.2",
             embedding=FakeEmbedding(),
             model=FakeConsolidationModel([]),
             reranker=reranker,

@@ -653,7 +653,7 @@ class TsBestMemoryApp:
     def describe(self) -> dict[str, object]:
         return {
             "preset": self._meta.get("preset", self._preset),
-            "version": self._meta.get("preset_version", "2.0.1"),
+            "version": self._meta.get("preset_version"),
             "target_model": self._meta.get("target_model"),
             "engine_runtime": "typescript",
             "node_version": self._meta.get("node_version"),

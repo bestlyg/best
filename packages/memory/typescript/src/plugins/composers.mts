@@ -624,16 +624,14 @@ export interface SessionCohesionOptions {
   maxSessions?: number;
   maxFollowups?: number;
   maxSessionChars?: number;
-  minOpeningRatio?: number;
-  openingProbeLimit?: number;
+  requireToolResult?: boolean;
 }
 
 export class SessionCohesionComposer implements EvidenceComposer {
   readonly maxSessions: number;
   readonly maxFollowups: number;
   readonly maxSessionChars: number;
-  readonly minOpeningRatio: number;
-  readonly openingProbeLimit: number;
+  readonly requireToolResult: boolean;
   readonly passthrough: EvidenceComposer;
 
   constructor(
@@ -645,8 +643,10 @@ export class SessionCohesionComposer implements EvidenceComposer {
     this.maxSessions = positive(options.maxSessions ?? 8);
     this.maxFollowups = positive(options.maxFollowups ?? 6);
     this.maxSessionChars = positive(options.maxSessionChars ?? 4096);
-    this.minOpeningRatio = options.minOpeningRatio ?? 0;
-    this.openingProbeLimit = positive(options.openingProbeLimit ?? 30);
+    this.requireToolResult = options.requireToolResult === undefined ? false : options.requireToolResult;
+    if (typeof this.requireToolResult !== "boolean") {
+      throw Error("Session cohesion requireToolResult must be boolean");
+    }
     this.passthrough = passthrough ?? delegate;
   }
 
@@ -672,16 +672,16 @@ export class SessionCohesionComposer implements EvidenceComposer {
     const sessionOf = new Map<number, string>();
     const bySession = new Map<string, number[]>();
     const sessionOrder: string[] = [];
-    const locatedOrdinals: number[] = [];
+    const toolSessions = new Set<string>();
 
     ranked.forEach((item, index) => {
       if (!isSource(item.ref) || item.deliveryGroup?.length) return;
       const loc = locators.get(refKey(item.ref));
       if (!loc) return;
-      const parsed = sessionLocator(item.ref, loc);
+      const parsed = sessionLocator(item.ref, { session: loc.session ?? null });
       if (!parsed) return;
       sessionOf.set(index, parsed.sessionKey);
-      if (parsed.ordinal !== null) locatedOrdinals.push(parsed.ordinal);
+      if (loc.role === "tool") toolSessions.add(parsed.sessionKey);
       let list = bySession.get(parsed.sessionKey);
       if (!list) {
         list = [];
@@ -694,17 +694,14 @@ export class SessionCohesionComposer implements EvidenceComposer {
     if (sessionOrder.length < 2) {
       return [...(await this.passthrough.compose(request, ranked))];
     }
-    if (this.minOpeningRatio > 0) {
-      const probe = locatedOrdinals.slice(0, this.openingProbeLimit);
-      const ratio = probe.length
-        ? probe.filter((o) => o === 0).length / probe.length
-        : 0;
-      if (!probe.length || ratio < this.minOpeningRatio) {
-        return [...(await this.passthrough.compose(request, ranked))];
-      }
+    const eligible = this.requireToolResult
+      ? sessionOrder.filter((session) => toolSessions.has(session) && bySession.get(session)!.length > 1)
+      : sessionOrder;
+    if (!eligible.length) {
+      return [...(await this.passthrough.compose(request, ranked))];
     }
 
-    const promoted = new Set(sessionOrder.slice(0, this.maxSessions));
+    const promoted = new Set(eligible.slice(0, this.maxSessions));
     const cap = Math.min(this.maxSessionChars, request.budget);
     const reordered: Evidence[] = [];
     const emitted = new Set<number>();

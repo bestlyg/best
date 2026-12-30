@@ -17,7 +17,7 @@
 | `default@1.0.0` | 无 | 5 |
 | `recommended@1.0.0` | 无 | 11 |
 | `advanced@1.0.0` | profile | 29 |
-| `qwen38-27b@2.0.1` | profile | 43 |
+| `qwen38-27b@2.0.2` | profile | 43 |
 
 ## 注册与行为覆盖
 

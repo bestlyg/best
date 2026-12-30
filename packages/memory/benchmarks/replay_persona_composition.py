@@ -103,7 +103,7 @@ async def run(args):
             max_sessions=args.cohesion_max_sessions,
             max_followups=args.cohesion_max_followups,
             max_session_chars=args.cohesion_max_session_chars,
-            min_opening_ratio=0.4,
+            require_tool_result=True,
         )
         projector = SourceProjectionRanker(k=60)
         rn_cfg = RetainedNeighborConfig(retain_percent=args.retain_percent)

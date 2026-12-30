@@ -26,6 +26,8 @@
 
 - **`qwen38-27b@2.0.0` / `2.0.1` 晋升说明（2026-12-26/27）**：在单套配置 `examples/advanced_unified_v2.toml` 完成全部 13 个公开开发面板零退化复验，并在 8 项同批直面强外部对手对比（FactCon 32K/262K SH/262K MH vs `agentmemory`、LongMemEval-S 116/120 vs `MemOS OSS`、LoCoMo 315/330 vs `Counterparts Conan`、PersonaMem-v2 102/102 vs `MemOS OSS`、DBBench 151 & OSBench 150 vs `SkillNudge + streamICL`）及 EventQA 500（胜 BM25 与官方）全部净胜后，正式晋升为 Python SDK 官方预设（[qwen38_27b.py](python/src/best_memory/presets/qwen38_27b.py)）。随后在 `qwen38-27b@2.0.0` 零外置 TOML 直跑 EventQA 500 时发现：两本富含短对白的长篇小说片段中位长度落至 75–128 字符，被 `median >= 150` 误关扩展（总分 403/500），而原子事实/短对话（FactCon 32K/262K、ReDial）上四分位 `p75` 均仅 61–66 字符（最大 133），5 本 EventQA 的 `p75` 均达 154–342 字符；`2.0.1`（`b969e9c`）将 `CrossEncoderPassageFilter` 粒度门控由中位数改为上四分位 `p75 >= 140`，兼顾含对白长叙事与原子事实零误扩。原 `qwen38-27b@1.0.0` 历史回执保持原身份，正式留出继续封存。
 
+- **`qwen38-27b@2.0.2` 会话组装契约修复**。固定会话、时间、内容、排名及权限，仅更换全局编号或会话编号起点，旧版会改变交付顺序。新版仅对本次可见候选中有宿主标记 `locator.role = "tool"` 的结果及其他同会话证据的会话提前补交。Python 与 TypeScript 回归覆盖三种编号、权限收窄、撤回和原子交付组。当前配置的公开开发原生评分待复验，旧成绩按原提交、协议和配置摘要查阅。[组装和覆盖范围](benchmarks/monorepo-migration.md#修正会话聚合对编号格式的依赖)
+
 ## 私有化部署与延迟边界
 
 以客户私有化部署为主要场景。后台形成、反思、聚合和索引优先追求记忆质量，允许充分使用模型、Token 和交叉验证。查询理解、召回、重排、补查及上下文组装属于在线请求路径，持续看 P50、P95、P99、首 Token 及端到端延迟。优先把可复用计算前置，隔离在线与后台资源，同时保证更新、撤回及索引偏移的一致性。模型调用成本单独记录，选型以实际效果、泛化和在线体验为依据。

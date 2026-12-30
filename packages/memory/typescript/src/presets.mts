@@ -13,7 +13,7 @@ export const ADVANCED_COVERAGE_EXEMPT_LAYERS = ["fact"] as const;
 
 export const QWEN_PRESET: Preset = {
   name: "qwen38-27b",
-  version: "2.0.1",
+  version: "2.0.2",
   extends: "advanced@1.0.0",
   targetModel: "qwen38_27b_junlian_tp4",
 };
@@ -25,7 +25,7 @@ export interface QwenPresetConfigOptions {
   storageRoot?: string;
 }
 
-/** Aligned with Python presets/qwen38_27b.py (qwen38-27b@2.0.1). */
+/** Aligned with Python presets/qwen38_27b.py (qwen38-27b@2.0.2). */
 export function qwen38Config(
   options: QwenPresetConfigOptions = {},
 ): PluginConfig {
@@ -98,7 +98,7 @@ export function qwen38Config(
       max_sessions: 8,
       max_followups: 6,
       max_session_chars: 4096,
-      min_opening_ratio: 0.4,
+      require_tool_result: true,
     },
     dependencies: {
       store: "store",

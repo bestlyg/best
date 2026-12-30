@@ -6,7 +6,7 @@ from ..plugins.experience.feedback import EXECUTION_OUTCOME
 from .catalog import Preset
 
 # 2.0.0 晋升单套跨基准零退化统一配置（对应 examples/advanced_unified_v2.toml）：
-# 1) 执行成功示例与开场挤占轨迹分流（session_cohesion.passthrough）；
+# 1) 执行成功示例与可见工具结果分流（session_cohesion.passthrough）；
 # 2) 对话四层组装链（projected_sources_only -> group_adjacent -> retained_neighbor 85% -> source_projection）；
 # 3) 宿主提供 PairScorer 时自动启用长文档长度门控局部窗口精排（QWEN_SCORER_OVERRIDES）。
 QWEN_SCORER_OVERRIDES = {
@@ -54,7 +54,7 @@ QWEN_SCORER_OVERRIDES = {
 
 QWEN_PRESET = Preset(
     "qwen38-27b",
-    "2.0.1",
+    "2.0.2",
     "advanced@1.0.0",
     overrides={
         "processors": ("profile", "evolution", "episodes", "skills", "lessons", "examples"),
@@ -106,7 +106,7 @@ QWEN_PRESET = Preset(
                     "max_sessions": 8,
                     "max_followups": 6,
                     "max_session_chars": 4096,
-                    "min_opening_ratio": 0.4,
+                    "require_tool_result": True,
                 },
                 "dependencies": {
                     "store": "store",
