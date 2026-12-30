@@ -544,3 +544,9 @@ EventQA 全文命中优先臂已独立复判 **20/20** 对，SubEM **17/20**，�
 ReDial 全文命中优先臂已独立复判 **20/20** 对。Recall@5 **29.17%**，复用的原生 BM25 **33.33%**，相差 **−4.17** 个百分点（1 胜、17 平、2 负）。同题向量摘录和原全文交付各 **24.17%**，与全文命中优先的逐题差异均为 1 胜、19 平、0 负。复核 `ts-whole-source-match-check20-retry.IvZnbq8d/redial/verified.json` 的 SHA-256 为 `465d3a165d3d5a1f39af61e6cdc9c2865889d561c5b31bb5ac9392783e28c0ee`。
 
 三臂联合核对确认每项复用的 **20** 道原生 BM25 对照逐题一致。EventQA 和 ReDial 中，全文命中优先与原全文交付各 **20/20** 份入模正文逐字一致，正文字符中位数分别为 **12,678.5** 和 **757**。两项相对原全文交付各有 **1** 题在相同正文下重答变分。相对向量摘录，两项均有 **20/20** 份入模变化。联合复核零新增模型调用，`ts-whole-source-match-verified-comparison._1kf5fiq/verified.json` 的 SHA-256 为 `820afb6ab1c8ff50eab897f418c953cff5337d4bbc888da080683f3fcabcd622`。
+
+### 2.0.2 统一预设的 ReDial 原生配对
+
+TypeScript `1437923` 的 `qwen38-27b@2.0.2` 使用与 EventQA、FactCon 和 OSBench 相同的冻结装配。ReDial 取 `2026-W53/dev-pool` 的完整 **200** 题，候选从空状态写入，原生 MemOS OSS 沿用已核验的检索原件。预检逐题确认 **200/200** 条可配对，排除 **0**，新增模型调用 **0**。两臂重新按官方推荐提示作答，沿用 **48,000** 字符和 **160** 条上限、关闭思考、**300** 个作答 token、同一模型与共享限流，再独立复算官方 Recall@5。评分已启动，章节选配的既有成绩按原回执查阅。
+
+目录 `ts-redial-qwen202-native200.ubuEkyVG` 的 `plan.json` SHA-256 为 `b19f4cbb11f18ca014bd96c8d1810c535edfdd42f87724cc8a4f245568d0c2ae`，`preflight.json` 为 `82234c517ea4a1729a9ef068c412a94043954d542428051f351845cec84c8b8a`，复用的检索原件为 `897d6667b6e909eb5ddca76b50ae936187d4ab387ebb4e684d008a9d54ac9744`。
