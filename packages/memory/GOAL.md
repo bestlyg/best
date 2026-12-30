@@ -46,7 +46,7 @@
 
 - ReDial 的 **200** 道同题跨批核对确认，历史 BM25 章节选配 `bff48fc` 为 **17.58%**，高于当前统一预设 `1437923` 的 **13.17%**（**+4.42** 个百分点，章节版 19 胜、172 平、9 负）。两批原生 MemOS OSS 的 **200/200** 份入模正文和逐题判分一致。按空行分段和长文短名单的四组合召回复放已覆盖 **25** 道公开开发题，基准入模逐字复现。**25/25** 题四臂均有效，独立复判确认 ReDial 四臂 Recall@5 均为 **13.33%**。仅移除短名单后，EventQA **9/10→7/10**，FactCon 32K 单跳 **5/5→0/5**。保留短名单时，分段对 EventQA 和 FactCon 的实际原生请求逐字一致。继续沿用统一预设。[同题跨批及四组合复判](benchmarks/memoryagentbench-redial-transfer-report.md#统一预设与历史章节选配的同题跨批核对)
 
-- `2.0.2` 的 DBBench **151** 题对原生 SkillNudge + streamICL 已进入评分。ALFWorld **120** 局已通过原生工作进程和完整题序预检，等待两条现有 ALFWorld 批次结束。两项使用同一冻结预设，预检均为零模型调用。[DBBench 与 ALFWorld 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-dbbench-和-alfworld-原生复验)
+- `2.0.2` 的 DBBench 已独立复判冻结题序的前 **75/151** 题，**75/75** 对共同有效。TypeScript `1437923` **58/75（77.33%）**，同批原生 SkillNudge + streamICL **61/75（81.33%）**，差 **−4.00** 个百分点（0 胜、72 平、3 负）。ALFWorld **120** 局已通过原生工作进程和完整题序预检，等待两条现有 ALFWorld 批次结束。两项使用同一冻结预设。[DBBench 与 ALFWorld 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-dbbench-和-alfworld-原生复验)
 
 - `2.0.2` 的 PersonaMem-v2 **118** 道冻结公开开发题已进入原生配对。TypeScript `1437923` 与原生 MemOS OSS **2.0.36** 从空状态重新形成及作答。首题 **1/118** 已经独立复判，**1/1** 对共同有效，两侧均答对（差 **0.00** 个百分点）。离线复判新增模型调用 **0**，配置与题单摘要保持一致。后续按冻结顺序在 **10、25、50、100** 题及批次终态复核。[PersonaMem-v2 原生复验](benchmarks/monorepo-migration.md#202-统一预设的-personamem-v2-原生复验)
 
