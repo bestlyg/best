@@ -551,6 +551,10 @@ ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同�
 
 回执 `ts-locomo-qwen202-first-native-milestones.IOrGtM1K/prefix-152/verified.json` SHA-256 为 `80e2b9b832a85e5ccd8f2ef4fcd04a3c753e0cb4cc2c895713df8ba02c6812bf`，同目录快照为 `4054100aa2f8855e050a409e8b31a6f18595d41b5dcb44288d4cbf19c5437b84`。
 
+第二份历史 `conv-43` 的前 **20/178** 题已按原生请求和裁判独立复判。**18/20** 对共同有效，TypeScript `1437923` 和同批原生 MemOS OSS 均为 **16/18（88.89%）**（2 胜、14 平、2 负）。两道无效均为原生 MemOS OSS 命中作答上限且正文为空。核验 **38** 份作答交互和 **84** 份有效网关响应，复判新增调用 **0**。
+
+首份历史的原始快照和判分逐项一致，前两份冻结开发历史累计独立复判 **172/330** 题。**142** 对共同有效、**30** 对无效，TypeScript **130/142（91.55%）**、同批原生 MemOS OSS **117/142（82.39%）**，按未舍入分数差 **+9.15** 个百分点（18 胜、119 平、5 负）。计入已知单侧判分，**172** 道已尝试题的差值界限为 **+4.07** 至 **+23.26** 个百分点。`ts-locomo-qwen202-second-prefix20.sHzqh0CL/verified.json` SHA-256 为 `f8ff37dc511fd480f6d281f23777a9307ba953b13fcf2249c1cf948fc0e26d2e`，同目录 `aggregate.json` 为 `966dda06ba48dc4f1bf3641257f74c32a699c02c1f0ec18760700261eafedca3`。
+
 同一冻结候选 `1437923` 与原生 Counterparts Conan 补齐 `conv-26`、`conv-43` 两份完整公开开发历史。沿用已核验的原生检索，重新核对会话写入、存储、Conan 实际出站查询和 UTF-8 交付。**330/330** 个候选及原生对照上下文通过预检，排除 **0** 对，新增作答及裁判调用为 **0**。两臂使用相同原生提示和裁判逐题重新作答，通过原共享准入控制生成。已核验原生作答进程及首批落盘。
 
 首次启动混用了网关的原始字节摘要和原生计划的规范化 JSON 摘要，退出于作答前预检。续跑分别核对两种摘要，确认网关一致。新批次 `ts-locomo-qwen202-counterparts-native330.tAcfukKL/preflight-verified.json` 的 SHA-256 为 `514ec5c2990e79d7dd3b2c0d916a0ce936cb6679ae239ce30cb9c9e618d024b5`，`preflight/plan.json` 为 `043f9596e5d35d8edd074e73057a3b0367f438bcb10e1ffd67d44d911c9a2b64`，`preflight/contexts.json` 为 `332f8905383887d90ef534d4ceabb432bfc60dd9c6c3551f19f2e37f4d07c449`。
