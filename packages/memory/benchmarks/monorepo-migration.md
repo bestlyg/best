@@ -524,6 +524,11 @@ DBBench 前 **109/151** 题已在原 **MySQL 8.0.44** 镜像独立复判，**109
 
 另从 `2.0.2` 的本地交付档案逐题核对 **109/109** 份实际候选首轮输入、证据引用与原生消息。沿用冻结工具定义和原交互顺序，重建候选所有 **459** 份模型请求，包含 **457** 份产生动作的请求及 **2** 份重试请求，摘要全部一致。三次复核的新增模型调用均为 **0**。回执分别为 `ts-dbbench-native-prefix109-cross-run-v2.84wmHiQx/verified.json`（`1cb0cafc8d7a1a416dca1e588eb54b369937648dc39dea6c43f6081cdc48fc3b`）、`ts-dbbench-native-prefix109-execution-comparison.Esah2wSF/verified.json`（`87b0bc8f66f5730f08f88ae569ef90744464494548e2fef1abc2a050bddd5b62`）、`ts-dbbench-native-prefix109-input-audit.YCkXOw4B/verified.json`（`cd7069ed9358dc072703aa375f5bbcd2beed4d606181febf4db8e7e4352e94d3`）。
 
+
+在冻结公开开发序列的第 **110** 次召回固定同一份历史，再隔离比较会话聚合策略。只读副本中的 **1,023** 个来源版本逐字匹配前 **109** 道已复判轨迹。副本还包含 **109** 份派生行动轨迹、**83** 份示例和 **1,215** 个向量块。读取前后校验了原 SQLite 及正文摘要。首先用 **2.0.2** 复现原候选首轮消息，再在同一装配上替换为 `ecb9f19` 的开场序号门控组装器。两次复用同一次向量查询与重排收件，**744** 条进入组装的候选和排序逐项一致。两种策略都进入会话聚合，最终交付 **83** 条证据（**81** 条原文、**2** 条示例）及 **41,663** 字符正文，首轮入模消息逐字一致。该复放覆盖 **1** 个公开开发请求，新增作答、裁判调用 **0**。
+
+`ts-dbbench-cohesion-fixed-state.wt90omPs/verified.json` SHA-256 为 `bb5a3a03fde9beaa0baf1ac5bd776329583165b1140d970dcd6e77c2144a32a7`，`ts-dbbench-cohesion-fixed-comparison.2C8ZnMhl/verified.json` 为 `291b60d029becccf5ab1a095b5102d19bd1927881263f85c539b6fe63042d9db`，同目录 `composition.jsonl` 为 `c11c54e51a12de8f998260b26095f16f64abf633be130bf6844c21ee87ce73ab`。
+
 ALFWorld 沿用 `2026-W52/train_valid` 的 **120** 局公开开发题序和同环境原生 SkillNudge + streamICL。预检验证了官方工作进程、全部任务顺序、原生模型设置与共享辅助模型，新增模型调用 **0**。统一预设使用上面同一份冻结装配。控制器等待周期技能批次和其后排队的分布式技能轨迹实验均到达终态，再从空状态运行双臂并独立重放。目录 `ts-alfworld-qwen202-native120.ZgmtdGAb` 的 `plan.json` SHA-256 为 `a2f0c5ab104869c32c9881266221cc5a8b1a1bd3df132f39f2ecb3a563ee81a4`，`run.py` 为 `41af43c90f635da7150a888d8125534e0b9a71c0f3347da400294da89267fd85`。
 
 #### 2.0.2 统一预设的 PersonaMem-v2 原生复验
@@ -1677,6 +1682,9 @@ Search 的第 **10** 组节点已独立复判，前 **8** 组原始记录逐条�
 
 
 在原末轮诊断的冻结请求上复放上述补窗正文。全部 **6** 个候选侧逐一核对其原历史副本、原问题和选材摘要。有历史的 **5/5** 侧，**9** 条原文摘录按原生记忆包装进入现有用户消息。每侧的题面、原生提示、工具定义、原末轮出站请求保留的工具观察和 `tool_choice=none` 逐项一致。实际正文 **768–2,306** 字符，总输入估算 **220,660–223,352** token，均低于原 **224,000** token 输入预算，**0** 侧需要再省略工具结果。首步冷启动的原生请求逐字一致，复用原诊断作答。预检新增生成和裁判调用均为 **0**，`ts-search-closed-terminal-remainder-preflight.B47jAVK8/verified.json` SHA-256 为 `35851d6d9dbb8ff6f06ec615f3fbfd6ef07e89af2a6fef5882ee1ed9a6bc6a3f`。补窗的 **5** 个单步请求已通过原生评分入口预检。评分控制器等待原空记忆末轮诊断及独立复判结束，随后沿用相同模型、限流、原生提示和裁判，按双侧有有效判分的单步比较。计划 `ts-search-closed-terminal-remainder-native.sQDIF4yW/plan.json` SHA-256 为 `99a5d081b79cb022e41f72e6ae6c8d491fbafae0af8fc05a29509d94fcb18620`。
+
+
+原始冻结请求的末轮工具选择诊断已完成并独立核验。候选 **6** 侧和原生 BM25 **2** 侧各提交原冻结末轮请求，保留工具定义，只设置 `tool_choice=none`。**8/8** 个响应均正常以 `stop` 结束，正文只有一个换行符，工具调用为 **0**，因此有效作答为 **0/8**，没有触发官方裁判。该结果来自曾耗尽循环的冻结单步请求。补窗的 **5** 个候选请求已开始作答。前批 `ts-search-closed-terminal-choice.E8Uwn3kY/verified.json` SHA-256 为 `35dcfa6118b47573899b813f0a270a05519177d8ed1010c2627022910d74be06`，原生收件汇总 `native-diagnostic.json` 为 `14981ef85a934e25fccc79911390031b12a95aa35a3d319ad8a5e965dd274444`。
 
 组 **1176** 的末题原生轨迹中，TypeScript 发起 **30** 次 Agent 请求和 **60** 次搜索，**14** 次请求省略了较早的工具观察。原生 BM25 对应 **7** 次请求、**11** 次搜索和 **0** 次省略。候选末次响应仍请求调用工具，官方裁判使用此前的最后文本块。候选这一组的 **5** 步记忆交付均为空，末题前已有 **4** 条公开历史。传输复核 `ts-search-native-prefix-transport-audit.0qtkoj3e/verified.json` SHA-256 为 `56f204900875b3882046693660cf3b7686a49c5c8b8fa0bf8f192245db77b8b4`。
 
