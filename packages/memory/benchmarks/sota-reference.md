@@ -1257,6 +1257,12 @@ LoCoMo 的原生 Cachly 先导 **5/5** 题均共同有效。TypeScript `1437923`
 
 LongMemEval-S 原序前 **3/3** 份独立公开历史的 Cachly 原生检索已完成。三份结果与 LoCoMo **5/5** 个查询共 **8/8** 份回执均逐文件核对题单摘要、入模正文和原生服务计数，检索及复核新增生成调用 **0**。完整验证回执 `ts-cachly-native-retrieval-pilot-v4.wQEczkge/verified.json` 的 SHA-256 为 `3e1dd3770cfc282b40e793b83463ba2ed44da08ee3b1482fbea63d153c3b7629`。 同题原生配对已在 24 进入评分，使用 TypeScript `1437923`、同一 Qwen 与原生提示，沿用 **8,192** 个作答 token 和 **512** 个裁判 token。评分计划 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ/scoring/plan.json` 的 SHA-256 为 `56a133c9f5211fd1bca13782bafbb51c97e0e90d7e59b48e996ca7fdb2814dcf`。
 
+LongMemEval-S 的同题原生配对已完成并独立复判，冻结题序前 **3/120** 题均共同有效。TypeScript `1437923` **2/3（66.67%）**，同批原生 Cachly **3/3（100.00%）**，差 **−33.33** 个百分点（0 胜、2 平、1 负）。共核验 **6** 项原生作答交互及 **13** 份实际作答和裁判收件，独立复判新增模型调用 **0**。`ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `45622a320ddce8614f5e5b4ea3b0335fe187ef7d98f6264b5afc9aeb742ee920`，`native.json` 为 `9fab1c69b583263da7896545d3eb6102d1b7ac0cec111882c6d7259e2eec74ab`。
+
+将同三题的 Cachly、AI-Memory-Book 和 MemOS OSS 原生配对逐题对齐。三个批次的 BestMemory 提示、实际证据及作答请求摘要分别逐题相同。BestMemory 三轮独立作答，原生判分逐题一致，均为 **2/3**。同题原生对照依次为 **3/3、2/3、1/3**。汇总新增模型调用 **0**。`ts-longmemeval-first-three-three-controls.PczkK4go/verified.json` 的 SHA-256 为 `bebd5b9ee1faceeef3369a8e4b76c610c5487294212a85d4c368f24c1e1aa824`。
+
+第 **4–8** 题已通过原生写入及请求预检，沿用原发布镜像、权重、适配器和原题序。检索进程 `ts-cachly-native-retrieval-longmemeval-04-08.EJThmw9W` 已进入写入阶段，同目录 `plan.json` 为 `b6cfe6eda6aa9f52de1cdc435236692723a0abcf90faa2323cd87413d9b7c17c`。评分进程 `ts-cachly-native-score-longmemeval-04-08.hozoCuPX` 等待该段原生独立检索验证，随后核对已归档的 BestMemory 作答与裁判请求，逐题校验匹配后复用候选回执。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
