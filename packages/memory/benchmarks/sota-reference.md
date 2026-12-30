@@ -1281,7 +1281,25 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 按首三题的原始题号对齐两个独立配对批次。BestMemory 的 **3/3** 份候选正文和实际作答请求摘要相等。三份返回文本各有变化，官方判分逐题一致。BestMemory 两批均为 **2/3**，同题 AI-Memory-Book 为 **2/3**，同题 MemOS OSS 为 **1/3**。两轮分别完成候选作答和原生复判，首三题的对齐新增模型调用 **0**。`ts-longmemeval-first-three-two-controls.6tx_iyt1/verified.json` 的 SHA-256 为 `af04a96e20362e0db7c6a7a90df310ef0dfcf181aee2de9dd5e27b6596598877`。
 
-第 **9–12** 题已完成四份候选入模和原生检索的离线预检，三份来自第 **9、10、12** 题的 BestMemory 作答通过原生请求及裁判交换核验，可在后续配对复用。预检新增模型调用 **0**，`initial-readiness.log` SHA-256 为 `d416bd27135ba07b5d04a76e86613e0d8d12a3284fad4f9dffcf6b33fd63dae4`。首次调度在校验等待进程的属主时退出，未创建评分回执。修复后 `ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z` 已取得 MemOS OSS 第 **11** 题的独立复判。四题候选均通过原生作答请求和裁判交换核验，新增模型调用 **0**。`all-readiness.log` SHA-256 为 `45848491c639543170143491d6dd12697c9aad0ed4868c2f1c951fcd492e367a`。控制器现等待 AI-Memory-Book 第 **4–8** 题的独立复判，再按原题序处理。
+第 **4–8** 题独立复判 **5/5** 对共同有效，TypeScript `1437923` 和同批原生 AI-Memory-Book 均为 **4/5（80.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。核验 **10** 项原生作答交互及 **20** 份实际作答与裁判收件。`ts-longmemeval-aimemorybook-native-pair-04-08.6QqcCDYr/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `a701b7f90ad925cfb51282eeae3805a0dc2f1a16cd170d2a295fad30cecc9be4`，`plan.json` 为 `d5e23fcac462fafd9372e0ac83de58300269f0e040b7cb2e5583906deaac6cc6`，`native.json` 为 `db05ba7d5e0c0e3af65b6a2d610284b9cbf54a038381ba8c512e7228c226f8ce`。
+
+累计对齐原题序前 **8/120** 题，**8/8** 对四侧共同有效。两轮使用同一 TypeScript 冻结版本，BestMemory 的实际入模、作答请求摘要和判分均 **8/8** 逐题一致，独立返回的作答正文有 **7/8** 道变化。第 1 题 MemOS OSS 批次有两次同摘要候选作答请求，按实际请求摘要核对。此前首三题的对齐结果逐项一致。
+
+| 独立批次或同题对齐 | 左侧准确率 | 右侧准确率 | 左侧百分点差 | 左侧胜 / 平 / 负 |
+| --- | ---: | ---: | ---: | ---: |
+| BestMemory 对原生 AI-Memory-Book | 6/8（75.00%） | 6/8（75.00%） | 0.00 | 0 / 8 / 0 |
+| BestMemory 对原生 MemOS OSS | 6/8（75.00%） | 6/8（75.00%） | 0.00 | 1 / 6 / 1 |
+| AI-Memory-Book 对 MemOS OSS，同题独立批次 | 6/8（75.00%） | 6/8（75.00%） | 0.00 | 1 / 6 / 1 |
+
+`ts-longmemeval-first-eight-native-controls-v3.hkieodHz/verified.json` 的 SHA-256 为 `98f8a48e85949ead723e908f33255d2e2a4a3d112af7051c183122aac9319e85`，同目录 `audit.py` 为 `067ed689a77887e8b28a3721bc75f10efc688986b25bc17b57284035444d1bb4`。本次汇总新增模型调用 **0**。
+
+第 **9–12** 题已完成四份候选入模和原生检索的离线预检，三份来自第 **9、10、12** 题的 BestMemory 作答通过原生请求及裁判交换核验，可在后续配对复用。预检新增模型调用 **0**，`initial-readiness.log` SHA-256 为 `d416bd27135ba07b5d04a76e86613e0d8d12a3284fad4f9dffcf6b33fd63dae4`。首次调度在校验等待进程的属主时退出，未创建评分回执。修复后 `ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z` 已取得 MemOS OSS 第 **11** 题的独立复判。四题候选均通过原生作答请求和裁判交换核验，新增模型调用 **0**。`all-readiness.log` SHA-256 为 `45848491c639543170143491d6dd12697c9aad0ed4868c2f1c951fcd492e367a`。控制器已取得 AI-Memory-Book 第 **4–8** 题的独立复判，转入下一段。
+
+第 **9–12** 题已独立复判，**4/4** 对共同有效，TypeScript `1437923` 和同批原生 AI-Memory-Book 均为 **4/4（100.00%）**，差 **0.00** 个百分点。候选的四份作答和裁判交互从 MemOS OSS 同题配对核验后复用。AI-Memory-Book 的作答和裁判新增 **8** 次模型调用。独立复判核验 **8** 项原生作答交互和 **16** 份生成收件，新增模型调用 **0**。`ts-longmemeval-aimemorybook-native-pair-09-12-v2.Wot5fc8z/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `ce712ba7eea5614690af3ea8119560474fa28a0a389ca544d762e05af10d573b`，`plan.json` 为 `93e5e761da613b0c16ffa55735f810f17af9f7cfee9da87953840bee794743de`，`native.json` 为 `aec2b764017ead41b0b853536af289976c346c25ba69a661eb8d3b49b7657488`。
+
+累计覆盖 **12/120** 道冻结开发题，**12/12** 对四侧共同有效。BestMemory 对 AI-Memory-Book 为 **10/12 对 10/12（83.33%）**，差 **0.00** 个百分点（0 胜、12 平、0 负）。BestMemory 对 MemOS OSS 为 **10/12 对 10/12**，差 **0.00** 个百分点（1 胜、10 平、1 负）。两种原生对照在这 **12** 道题上各为 **10/12**，逐题 **1 胜、10 平、1 负**。前 **8** 道的独立作答交互和后 **4** 道的候选作答复用均经核验。`ts-longmemeval-first-twelve-native-controls.MDiNUzCI/verified.json` SHA-256 为 `0aaabf8937ffc78f7d3025daea1a35e4190c908ef68557dccc4583f74f607458`，汇总新增模型调用 **0**。
+
+第 **13–20** 题已按主对照的冻结分片边界启动后续调度。`ts-longmemeval-aimemorybook-native-pair-13-20.Rr1NR1bV` 的进程身份及等待状态已核验。待该序列的 MemOS OSS 作答与裁判回执完成，才启动本轮评分。沿用同一候选版本、原生题面和共享限流。
 
 ### AI-Memory-Book 的 LoCoMo 共享对话先导
 
@@ -1290,6 +1308,10 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 按已冻结的 Cachly 先导题序选 `conv-26` 前 **5** 题。原生适配器从空库写入全部 **19** 个会话、**419** 条发言，保留 **116** 条带图像说明的发言。启用原生共享对话检索，使用 `top_k = 2000` 及 **45,000 字节**历史上限，专用 reader 关闭。**5/5** 份原生结果均按原始发言、日期与顺序核查，检查了隔离及删除，新增生成调用 **0**。每题检索 **225–241** 条发言，原生检索 P50 为 **191.23 毫秒**。共享历史的实际单份输出为 **43,784–44,998 字节**，原生双发言者模板对两位发言者使用同一份历史，封装后为 **87,640–90,068 字节**。BestMemory 沿用统一预设的 **48,000 字符**和 **160** 条候选上限。
 
 检索首次启动缺少适配器导入所需的基础检索模块，补齐同一固定提交的原文件后在空库复验。目录 `ts-locomo-aimemorybook-native-preflight-v2.e8ecQq4h` 的 `verified.json` SHA-256 为 `11d35b8ec2a775440b72a109ce923a525b69eee5bfb9af20e3f9e017fde7efd1`，`plan.json` 为 `b7ac06459fa0fe01ae2a1aaf14f946d40b0e61b8d086571642098024d3ef95bc`。首个评分调度进程错误地要求前序命令包含目录结尾的斜杠，等候阶段即退出。校正进程标识检查后，控制器 `ts-locomo-aimemorybook-native-pilot-v2.n4hCWORk` 已开始等待同题 Cachly 的独立复判。只有原请求、候选实际入模及冻结评分协议均一致且经过核验，才复用 BestMemory 的有效作答及裁判回执。两轮分数各按共同有效分母结算，最终留出封存。
+
+同题先导已完成原生作答和独立复判。**5/5** 对共同有效，TypeScript `1437923` 和同批原生 AI-Memory-Book 均为 **5/5（100.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。逐题核验 **10** 项原生作答交互和 **20** 份作答及裁判收件。BestMemory 的 **5** 份作答、请求和裁判交互与原生 Cachly 批次逐项一致并完整复用。新增的 **10** 次模型调用用于 AI-Memory-Book 的作答和判分，独立复判新增模型调用 **0**。
+
+`ts-locomo-aimemorybook-native-pilot-v2.n4hCWORk/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `43ecb9cd3ef3d0c3767e4ea1f0f88ac8820ae40adb63d87698d37a234c181353`，`plan.json` 为 `20305c768b49e7891861843a0e3d413eaebcb633c34d6aef728245a8229d3e85`，`native.json` 为 `e3978141dfaac25fd230862e911b979eba2febbda3d78fbc7831655feb4748cf`。
 
 ### PersonaMem-v2 公开检索归档
 
