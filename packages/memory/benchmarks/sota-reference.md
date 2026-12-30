@@ -1229,7 +1229,9 @@ Cachly 发布 `cachly-aml-2026.12.28-booster28kb`，包括 Linux x86_64 压缩�
 
 发布方使用 OmniMemEval `f3d8d35cfce8aead40e028eaea243f0fc25a162a`、`gpt-4.1-mini-2025-04-14` 作答和 `gpt-4o-mini-2024-07-18` 判分。LoCoMo **91.56%**（1,540 题）、LongMemEval-S **90.40%**（500 题）、BEAM 100K **75.70%**（400 题），三项均无跳题。配置使用了这些基准的公开题选型，发布方未使用独立留出。LongMemEval-S 同一公开重现表中，Maasv 为 **91.20%（456/500）**，仍缺该版本的可部署后端。[Cachly 运行记录与选型过程](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/cachly.md#2026-12-28-run) · [LongMemEval 重现表](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/benchmark_results/longmemeval.md)
 
-公开包用 Rust 实现原桥接协议。发布方验证了原生适配器的短历史写入与召回，逐题完整复现仍待验证。包内固定使用 `bge-m3` 和 `bge-reranker-v2-m3`，发布配置未提供 Conan 或 alime 的替换入口。原生部署复验需核对 `/health` 中的二进制摘要与配置，逐题检查写入及召回，并核对重排失败计数，防止超时后跳过重排影响比较。CPU 容器仅适合短历史预检，发布方使用 GPU 完成正式运行。后续若使用共用 Qwen 作答和判分，需单列辅助模型和上下文预算差异。当前只记录公开参照和包完整性。[服务说明与复验边界](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/cachly.md)
+公开包用 Rust 实现原桥接协议。发布方验证了原生适配器的短历史写入与召回，逐题完整复现仍待验证。包内固定使用 `bge-m3` 和 `bge-reranker-v2-m3`，发布配置未提供 Conan 或 alime 的替换入口。原生部署复验需核对 `/health` 中的二进制摘要与配置，逐题检查写入及召回，并核对重排失败计数，防止超时后跳过重排影响比较。发布方使用 GPU 完成正式运行，并记录 CPU 容器在完整对话上触及重排时限。后续若使用共用 Qwen 作答和判分，需单列辅助模型和上下文预算差异。[服务说明与复验边界](https://github.com/MemTensor/OmniMemEval/blob/db952ef80c1550ea30f368e439bcd140a0460a69/docs/user_memory/cachly.md)
+
+24 已从官方发布加载 CPU 镜像，归档 SHA-256 与发布清单一致，Docker 镜像 ID 为 `sha256:b6c38f5cdc5512a4b8c8a2317bf76e1fea93fb7e4d0aa2d001c3c587d4911d32`。用原生适配器的隔离预检进程已启动，等待校验发布方固定的六份权重与分词器文件。24 直连模型仓库超时，改从本机下载并核验后传入评估目录。该预检使用合成输入验证写入、检索和删除，尚无基准分数。回执 `ts-cachly-native-public-smoke.wViwBebS/image-proof.json` SHA-256 为 `516c4ee835107a738ab66a786c5dc47a8ecbd467830dc691b97a782e310b1978`。
 
 ### PersonaMem-v2 公开检索归档
 
