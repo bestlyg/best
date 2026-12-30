@@ -1273,6 +1273,14 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 全量预取 `ts-longmemeval-aimemorybook-native-full120-v2.JkhYimQS/verified.json` SHA-256 为 `86dd1dcc5d2370e28d9c96940fb412d6a50d705bb2288aafa47da3dd59c730cb`，同目录计划为 `ad3eaee22b0bbddf12c8febee2b6077be41e0237bbc11f8dd678a3894c64db26`。独立复核 `ts-longmemeval-aimemorybook-native-full-audit.47EMlVoY/verified.json` 为 `1110b9cbd65fd1087385b11866aabdfb311cd521e9fc45b75c8fb54a2f030df2`。第 **4–8** 题的原生配对 `ts-longmemeval-aimemorybook-native-pair-04-08.6QqcCDYr` 按原题序排队，等待首三题的双臂复判。检索覆盖和评分覆盖分别登记。
 
+### AI-Memory-Book 的 LoCoMo 共享对话先导
+
+发布方报告 LoCoMo **92.14%（1,419/1,540）**。该轮使用不同的答题模型与额外指令，以下先导采用已发布的共享对话 CPU 检索器与项目冻结的原生作答协议。检索代码固定为官方说明链接的组合提交 `fe403d194fc95a45bc31733a8428855133f7bdc8`，LoCoMo 写入与检索分发固定为 OmniMemEval `b591065cf6190d63f1a13808dc0a0b942b3cbafc`。 [原生模式与发布轮次](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md#shared-dialogue-selection)
+
+按已冻结的 Cachly 先导题序选 `conv-26` 前 **5** 题。原生适配器从空库写入全部 **19** 个会话、**419** 条发言，保留 **116** 条带图像说明的发言。启用原生共享对话检索，使用 `top_k = 2000` 及 **45,000 字节**历史上限，专用 reader 关闭。**5/5** 份原生结果均按原始发言、日期与顺序核查，检查了隔离及删除，新增生成调用 **0**。每题检索 **225–241** 条发言，原生检索 P50 为 **191.23 毫秒**。共享历史的实际单份输出为 **43,784–44,998 字节**，原生双发言者模板对两位发言者使用同一份历史，封装后为 **87,640–90,068 字节**。BestMemory 沿用统一预设的 **48,000 字符**和 **160** 条候选上限。
+
+检索首次启动缺少适配器导入所需的基础检索模块，补齐同一固定提交的原文件后在空库复验。目录 `ts-locomo-aimemorybook-native-preflight-v2.e8ecQq4h` 的 `verified.json` SHA-256 为 `11d35b8ec2a775440b72a109ce923a525b69eee5bfb9af20e3f9e017fde7efd1`，`plan.json` 为 `b7ac06459fa0fe01ae2a1aaf14f946d40b0e61b8d086571642098024d3ef95bc`。首个评分调度进程错误地要求前序命令包含目录结尾的斜杠，等候阶段即退出。校正进程标识检查后，控制器 `ts-locomo-aimemorybook-native-pilot-v2.n4hCWORk` 已开始等待同题 Cachly 的独立复判。只有原请求、候选实际入模及冻结评分协议均一致且经过核验，才复用 BestMemory 的有效作答及裁判回执。两轮分数各按共同有效分母结算，最终留出封存。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。

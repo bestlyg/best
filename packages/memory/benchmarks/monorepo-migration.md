@@ -1295,6 +1295,15 @@ TypeScript 选配 `52f4c94` 在同一来源的高分交付区间已完整覆盖�
 
 已逐题核对四种配置的请求摘要及先答计划，冻结 **25** 道题、**100** 份诊断请求。四种配置分别有 **7、6、6、6** 次先答。独立控制器等待正在评分的短名单宽度消融结束后再进入在线作答，沿用共享生成准入。作答计划 `ts-infbench-answer-length-native.qfb3Z7tp/answer-plan.json` 的 SHA-256 为 `d929af4b96bd3eab9c282f7675a23e1fe077fc1bb43c1a3f7c3d409dd5f680f1`。
 
+冻结序列的前 **10/25** 题已完成独立复判，**10/10** 题四臂共同有效。使用原生裁判响应复算 **40** 项 F1，核验 **40** 次作答和 **122** 次裁判调用，新增模型调用 **0**。
+
+| 两侧共同作答上限 | TypeScript `274ff2e` F1 | 同批原生 MemOS OSS F1 | 相差百分点 | TypeScript 胜 / 平 / 负 | 两侧以 `length` 结束 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1,200 token | 36.08% | 17.44% | +18.64 | 9 / 0 / 1 | 7 / 2 |
+| 2,400 token | 34.85% | 22.09% | +12.76 | 7 / 0 / 3 | 0 / 0 |
+
+本阶段两侧延长作答后均按正常结束返回，候选平均 F1 下降 **1.23** 个百分点，原生对照提升 **4.65** 个百分点。四臂均按冻结序列继续评分，正式开发配对使用原生 **1,200** token 作答上限。复核 `ts-infbench-answer-length-prefix10.gGSR6B2b/verified.json` SHA-256 为 `8e8ca96e686964b2244c4ab518add291c41fa137b4b4179a76575789ad53658c`，同目录 `audit.py` 为 `8d1ced7dee8b51dc9b59d283224303dd880ca548ac7331e259ee7538fa3c1aaa`。
+
 第 **12** 题的原生检索已有经核验的隔离恢复归档。字符预算全池批次为该题准备了独立配对，使用相同 `274ff2e`、模型和评分。新入口以原生检索复核器重新验证该归档，**1/1** 题可用，作答调用为 **0**。控制器等待主批次确认原第 **12** 题因检索失败被排除，再按恢复归档完成同题两臂作答。原始排除回执继续保留。目录 `ts-infbench-character-frozen-position12-recovery.D03eiIcU` 的 `plan.json` SHA-256 为 `de5240ce5bd48cfa947b7687ef23c7f1859fe05c78be7161c169bcdd672b1ca9`，`verified-inputs.json` 为 `1ec76463a88a362907dbbf6d5c44a5f907c61880de9b3423e7a231e3e801ba3c`。
 
 默认分组离线复放了 **56** 次逐请求核验的摘要，在第 **57** 次请求定位到 **11,385** 字符的原输入。按冻结模型和相同请求摘要隔离复验，**1,024** 和 **2,048** token 两档都以 `length` 结束。用回移植 `274ff2e` 启用条件式 **4,096** token 重试，保留原分组、提示、原生检索、限流及判分。该补跑经远端模拟回归和 **56** 次零模型重建通过预检，已进入原生配对。离线复放 `ts-infbench-window13-default-formation-replay.cxavy649/verified.json` SHA-256 为 `8035b09f0d4f99af89df429d858a7924a3b7dc66e412d710ad87699f10104f19`。边界复验 `ts-infbench-window13-default-summary-boundary.Q63dQw2X/verified.json` 为 `1aa6ffc7f7f4400079f4518fee6858146006321b72041722f781f0e25f6bde14`，补跑 `ts-infbench-window13-default-length-recovery.Dz9o6uqq/plan.json` 为 `76e3db14525ebeab20075272ed1c37938b4efb8241b92dc76a432b3a620d3ebd`。
