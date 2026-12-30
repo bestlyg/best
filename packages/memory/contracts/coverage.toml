@@ -35,6 +35,7 @@
     "bigram.features",
     "before.section",
     "relevant.section",
+    "source_fallback.passages",
     "json.fields",
     "fact.corrections",
     "fact.latest",

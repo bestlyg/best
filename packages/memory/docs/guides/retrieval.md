@@ -3241,6 +3241,22 @@ memory = BestMemory(config)
 
 可同时给召回配置 `overflow.excerpt`。章节过滤器原样放行的完整来源仍能在全文超出预算时提供摘录，已经选中的章节仍按它的原文区间交付。
 
+需要同时处理有章节的归档和普通文档时，将 `source_fallback.passages` 绑定为一个筛选阶段。它先运行 `primary`，保留该插件实际收窄的原文区间。仍保有原区间或未被主筛选选中的候选交给 `fallback`。例如让 `relevant.section` 保留完整章节，让已配置的 `long_source.passages` 筛选其余长文。
+
+```toml
+[bindings.section_or_passage]
+plugin_id = "source_fallback.passages"
+
+[bindings.section_or_passage.dependencies]
+primary = "archive_section"
+fallback = "long_document_passages"
+
+[bindings.recall.dependencies]
+composition_filters = ["section_or_passage"]
+```
+
+这里的两个依赖都接收本次请求可见的原文区间。主筛选已选出部分原文的来源只交付所选区间，其他来源由后备筛选决定是否收窄或交付。最终仍按现有排序、预算和来源版本校验组装。
+
 ### 按宿主格式限制交付大小
 
 引擎的 `budget` 按字符计量。若模型按 token 限制输入，或消息通道按 UTF-8 字节限长，可叠加 `measured.compose`。宿主实现 `EvidenceMeter`，为单条证据预估费用，并按最终展示顺序核算整批费用。使用本地确定性计量，避免将受限正文交给外部服务。内置的 `budget.compose` 先分配字符和条数，两个上限同时生效。

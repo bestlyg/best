@@ -14,6 +14,7 @@ import {
   LinkedPassageFilter,
   LongSourcePassageFilter,
   RelevantSectionFilter,
+  SourceFallbackPassageFilter,
   MemoryRef,
   RetainedNeighborComposer,
   SQLiteSemanticStore,
@@ -173,6 +174,11 @@ function sectionText(spansByRef) {
   }));
 }
 const sectionTexts = sectionText(chosenSections);
+const fallbackSections = new SourceFallbackPassageFilter(
+  new RelevantSectionFilter("Entry [", { connectionIds: ["inline"] }),
+  new BeforeSectionFilter("## Appendix"),
+);
+const fallbackSectionTexts = sectionText(await fallbackSections.select(input.sectionQuery, sectionEntries));
 const paragraphs = await new RelevantSectionFilter(undefined, {
   boundary: "paragraph", scoring: "bm25",
 }).select("Beacon", sectionEntries);
@@ -251,6 +257,7 @@ console.log(
     features,
     beforeText,
     sectionTexts,
+    fallbackSectionTexts,
     paragraphTexts,
     jsonText,
     resolvedExplicit,

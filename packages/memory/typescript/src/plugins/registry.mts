@@ -122,6 +122,7 @@ import {
   LongSourcePassageFilter,
   ModelPassageFilter,
   RelevantSectionFilter,
+  SourceFallbackPassageFilter,
   SessionOrderedFilter,
   SupportingPassageFilter,
   TransitionOverlapFilter,
@@ -1310,6 +1311,15 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
           scoring: opt<"presence" | "bm25">(cfg, "scoring", "presence"),
         });
       },
+    )
+    .register(
+      {
+        pluginId: "source_fallback.passages",
+        port: "passage_filter",
+        validate: empty,
+        requires: ["primary", "fallback"],
+      },
+      (_, deps) => new SourceFallbackPassageFilter(deps.primary as PassageFilter, deps.fallback as PassageFilter),
     )
     .register(
       { pluginId: "json.fields", port: "passage_filter", validate: passthrough },

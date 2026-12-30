@@ -65,6 +65,7 @@ PLUGIN_TITLES: dict[str, str] = {
     "long_source.passages": "长原文分流片段过滤器",
     "model.passages": "模型选号片段过滤器",
     "relevant.section": "高相关完整章节过滤器",
+    "source_fallback.passages": "按来源补充片段筛选",
     "session.passages": "会话顺序语境过滤器",
     "support.passages": "关联依据补全过滤器",
     "transition.overlap": "重复复述去重过滤器",

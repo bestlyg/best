@@ -262,6 +262,7 @@
 | `SessionCrossEncoderRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1376) |
 | `SessionOrderedFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1067) |
 | `SlidingTextChunker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/chunking.mts#L29) |
+| `SourceFallbackPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1183) |
 | `SourceLineageExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1520) |
 | `SourceProjectionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L322) |
 | `SourceProjectionRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1159) |

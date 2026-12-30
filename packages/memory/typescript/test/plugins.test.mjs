@@ -646,6 +646,44 @@ test("configured section selection retains original ranges and respects withdraw
   assert.deepEqual(await app.engine.recall(grant, "beacon audit", 160), []);
 });
 
+test("configured fallback filters only sources without a selected section", async (t) => {
+  const base = defaultConfig();
+  const app = await assemble({
+    ...base,
+    bindings: [
+      ...base.bindings.map((binding) => binding.name === base.recall ? {
+        ...binding,
+        dependencies: { ...binding.dependencies, composition_filters: ["mixed"] },
+      } : binding),
+      { name: "sections", pluginId: "relevant.section", options: { heading: "Entry [" } },
+      { name: "lexical_locator", pluginId: "term.window" },
+      { name: "windows", pluginId: "lexical_window.passages", options: { max_chars: 18 },
+        dependencies: { locator: "lexical_locator" } },
+      { name: "mixed", pluginId: "source_fallback.passages",
+        dependencies: { primary: "sections", fallback: "windows" } },
+    ],
+  });
+  t.after(() => app.close());
+  const prefix = "Entry [old]\n🧭 Previous verification is pending.\n";
+  const selected = "Entry [new]\nThe beacon audit finished in May.\n";
+  const archive = source("archive", prefix + selected);
+  const loose = source("loose", "Field notes discuss a beacon verification and a pending review.");
+  await app.engine.observe(grant, space, [archive, loose]);
+  const bySource = new Map((await app.engine.recall(grant, "beacon", 200))
+    .map((hit) => [hit.ref.sourceId, hit]));
+  assert.deepEqual(bySource.get("archive").spans, [{ startChar: prefix.length, endChar: archive.text.length }]);
+  assert.equal(bySource.get("archive").text, selected);
+  assert.match(bySource.get("loose").text, /beacon/);
+  assert.equal(bySource.get("loose").text.length, 18);
+  assert.deepEqual(
+    (await app.engine.recall(grant, "beacon", 200, { allowedRefs: [loose.ref] })).map((hit) => hit.text),
+    [bySource.get("loose").text],
+  );
+  assert.deepEqual(await app.engine.recall(grant.narrow([]), "beacon", 200), []);
+  await app.engine.observe(grant, space, [withdraw(archive)]);
+  assert.deepEqual((await app.engine.recall(grant, "beacon", 200)).map((hit) => hit.text), [bySource.get("loose").text]);
+});
+
 test("configured BM25 section scoring weighs term frequency and section length", async (t) => {
   const long = "Entry [old]\n🧭 beacon " + "background ".repeat(24) + "\n";
   const short = "Entry [new]\nbeacon beacon reviewed.\n";

@@ -7,8 +7,8 @@
 
 | 运行时 | 注册插件 | 端口数 |
 | --- | ---: | ---: |
-| Python | 161 | 48 |
-| TypeScript | 162 | 48 |
+| Python | 162 | 48 |
+| TypeScript | 163 | 48 |
 
 ## TypeScript 默认装配
 
@@ -161,6 +161,7 @@
 | [`source.projection`](./plugins/source-projection) | `ranker` | ✓ | ✓ | partial |
 | [`source.qualified`](./plugins/source-qualified) | `conflicts` | ✓ | ✓ | partial |
 | [`source.request`](./plugins/source-request) | `expander` | ✓ | ✓ | partial |
+| [`source_fallback.passages`](./plugins/source_fallback-passages) | `passage_filter` | ✓ | ✓ | [`test_memory_parity.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_parity.py) |
 | [`source_projection.compose`](./plugins/source_projection-compose) | `composer` | ✓ | ✓ | [`test_memory_parity.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_parity.py) |
 | [`speaker.bm25`](./plugins/speaker-bm25) | `retriever` | ✓ | ✓ | partial |
 | [`speaker_pair_rank.compose`](./plugins/speaker_pair_rank-compose) | `composer` | ✓ | ✓ | partial |
