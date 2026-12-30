@@ -1901,6 +1901,10 @@ OSBench 复判器现支持从同一冻结协议继承已经复核的连续前缀
 
 第 **75/150** 题固定节点已复判。沿用前 **53** 题的核验结果，重放新增 **44** 条双臂轨迹和 **161** 次动作。**75/75** 对有效，TypeScript `ecb9f19` 的原文上限实验与同批原生 SkillNudge + streamICL 均为 **69/75（92.00%）**，差 **0.00** 个百分点（1 胜、73 平、1 负）。同目录 `milestone-075/verified.json` SHA-256 为 `375981382b8fcdd4aaca4fc85e005e859527c7c0b1a5d4efd08f4f1461c56ad2`，冻结输入 SHA-256 为 `07c23ce044ec721a2b4ffa1502ea4b26bd8389acfcae87866e4a6d8e670100e9`。
 
+第 **100/150** 题固定节点已独立复判，前 **75** 题的原始快照逐条一致。新增重放 **50** 条双臂轨迹和 **185** 次动作，模型调用为 **0**。**100/100** 对有效，TypeScript `ecb9f19` 原文上限 **12** 的装配与同批原生 SkillNudge + streamICL 均为 **93/100（93.00%）**（1 胜、98 平、1 负）。默认装配在同一前缀为 **91/99（91.92%）** 对同期原生 **93/99（93.94%）**。在两批共同有效的 **99** 道题中，原文上限与默认候选为 **92/99 对 91/99**（**+1.01** 个百分点，1 胜、98 平、0 负），两批原生对照为 **92/99 对 93/99**。原文上限仍是独立试验。
+
+`ts-osbench-source-limit-milestones.eXfESPbl/milestone-100/verified.json` 的 SHA-256 为 `05fe58e211278a121a8d053a95d5ac0c2fc86c267db101cab681ff019692750d`，同目录 `os-snapshot.json` 为 `3f766458ad8bce70ec711ffccfb9ca6a9aac8184c7a833e96274603bab93bc8b`，`paired-comparison.json` 为 `24411df6be39d92188aa0b4072c1ac212a6ee056374557f0324e2ac0631ac28f`。
+
 #### 在样例替换后限制背景原文
 
 TypeScript 的 `action.example.replace_sources` 增加 `max_background_sources`，在完成样例替换后按原顺序限制普通原文，保留派生记忆、原子交付组与仅本次请求可用的证据。用实际位置重新核对渲染预算。新选项需显式启用。
