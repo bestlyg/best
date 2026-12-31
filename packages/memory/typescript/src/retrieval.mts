@@ -4,6 +4,7 @@ import { type Candidate, ReciprocalRankFusion } from "./fusion.mjs";
 import { eligible as checkEligibility } from "./eligibility.mjs";
 import type { MemoryEngine } from "./engine.mjs";
 import {
+  type CompositionDecision,
   type Evidence,
   type ReadScope,
   type RecallOptions,
@@ -16,6 +17,7 @@ import {
   unique,
   time,
 } from "./models.mjs";
+import { recallStage } from "./recall-diagnostics.mjs";
 import type { PreparedFactPath } from "./plugins/composers.mjs";
 import { codePointBoundaries, compose } from "./text.mjs";
 
@@ -110,6 +112,12 @@ export async function recall(
   if (options.at) time(options.at);
   if (!scope.readSpaces.length || options.allowedRefs?.length === 0) return [];
   const transient = await live(engine, scope, options);
+  const trace = options.trace;
+  if (trace && transient.size) trace.hasRequestOnlyCandidates = true;
+  const decisions = trace?.composition;
+  const composition = decisions && {
+    composition: (decision: CompositionDecision) => { decisions.push(decision); },
+  };
   const pipeline = engine.config.recallPipeline;
   if (pipeline) {
     const request = createRecallRequest({
@@ -123,6 +131,7 @@ export async function recall(
       sourceQueries: options.sourceQueries ?? [],
       overhead: options.overhead,
       attributes: options.attributes,
+      ...composition,
     });
     const resolvedCache = new Map<string, ReturnType<typeof engine.reader.read> extends Promise<infer U> ? U extends (infer V)[] ? V : never : never>();
     let activeRefs: readonly Ref[] | undefined;
@@ -133,7 +142,10 @@ export async function recall(
       request,
       async (refs) => {
         const rows = await engine.reader.read(scope, refs, options);
-        for (const r of rows) resolvedCache.set(refKey(r.evidence.ref), r);
+        for (const r of rows) {
+          resolvedCache.set(refKey(r.evidence.ref), r);
+          if (trace && r.evidence.requestOnly) trace.hasRequestOnlyCandidates = true;
+        }
         return rows
           .map((r) => r.evidence)
           .filter((e) => !options.layers || options.layers.includes(e.layer ?? "source"));
@@ -195,7 +207,8 @@ export async function recall(
     );
     if (prepared?.path.evidence === delivered) {
       if (prepared.path.current()) {
-        if (options.trace) options.trace.channels = { fact_path: delivered.length };
+        if (trace) trace.channels = { fact_path: delivered.length };
+        recallStage(trace, "visible", delivered);
         return delivered;
       }
       delivered = await prepared.fallback();
@@ -207,6 +220,7 @@ export async function recall(
         ? engine.reader.valid(resolved, options.historical)
         : !engine.store.current(e.ref);
     });
+    recallStage(trace, "visible", visible);
     if (options.spanOffsets !== "codePoint") return visible;
     return visible.map((item) => {
       if (!item.spans?.length) return item;
@@ -255,8 +269,10 @@ export async function recall(
     if (!Number.isFinite(c.score) || !candidates.delete(refKey(c.ref)))
       throw new PermissionDenied("Invalid fusion candidate");
   }
+  trace?.stages?.push(["fused", ranked.length]);
   const refs = ranked.map((r) => r.ref);
   const resolved = await engine.reader.read(scope, refs, options);
+  if (trace && resolved.some(({ evidence }) => evidence.requestOnly)) trace.hasRequestOnlyCandidates = true;
   const items = new Map(resolved.map((r) => [refKey(r.evidence.ref), r]));
   const authorized: Evidence[] = [];
   for (const { ref, score } of ranked) {
@@ -274,12 +290,14 @@ export async function recall(
       continue;
     authorized.push({ ...e, score });
   }
+  recallStage(trace, "resolved", authorized);
   if (options.expand) {
     const seen = new Set(authorized.map((e) => refKey(e.ref)));
     const extra = unique(authorized.flatMap((e) => e.sources)).filter(
       (r) => !seen.has(refKey(r)),
     );
     for (const row of await engine.reader.read(scope, extra, options)) {
+      if (trace && row.evidence.requestOnly) trace.hasRequestOnlyCandidates = true;
       items.set(refKey(row.evidence.ref), row);
       if (!options.layers || options.layers.includes("source"))
         authorized.push(row.evidence);
@@ -323,6 +341,7 @@ export async function recall(
     let idx = 0;
     ordered = ordered.map((e) => (accepted.has(e) ? rankedEligible[idx++] : e));
   }
+  recallStage(trace, "ranked", ordered);
   ordered = await checkEligibility(engine, scope, query, ordered);
   // External hooks may have awaited a withdrawal or promoted a transient source.
   const current = (e: Evidence) => {
@@ -332,6 +351,7 @@ export async function recall(
       : !engine.store.current(e.ref);
   };
   const activeOrdered = ordered.filter(current);
+  recallStage(trace, "composition_input", activeOrdered);
   const result = engine.config.composer
     ? [
         ...(await engine.config.composer.compose(
@@ -346,6 +366,7 @@ export async function recall(
             sourceQueries: options.sourceQueries ?? [],
             overhead: options.overhead,
             attributes: options.attributes,
+            ...composition,
           }),
           activeOrdered,
         )),
@@ -357,5 +378,8 @@ export async function recall(
         options,
         engine.config.excerpt,
       );
-  return result.filter(current);
+  recallStage(trace, "composed", result);
+  const visible = result.filter(current);
+  recallStage(trace, "visible", visible);
+  return visible;
 }

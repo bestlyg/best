@@ -37,6 +37,14 @@ def _hit(item):
     return {"ref": asdict(item.ref), "score": item.score, "spans": [asdict(span) for span in item.spans]}
 
 
+class ArchiveRecallTrace(RecallTrace):
+    """评估进程专用的桥接回执，SDK 召回诊断只保留匿名计数。"""
+
+    def __init__(self):
+        super().__init__(composition=True, timing=True)
+        self.typescript = None
+
+
 class RecallArchive:
     """每次请求保存通道、融合、组装及最终交付的版本和分数。原始正文只随允许落库的交付保存。"""
 
@@ -78,7 +86,7 @@ class RecallArchive:
 
     @contextmanager
     def capture(self):
-        trace = RecallTrace(composition=True, timing=True)
+        trace = ArchiveRecallTrace()
         state = {"rounds": []}
         token = self.active.set((trace, state))
         try:
@@ -91,6 +99,8 @@ class RecallArchive:
                 state["reason"] = "request_only_candidates"
             else:
                 state["composition_decisions"] = [asdict(decision) for decision in trace.composition]
+                if trace.typescript is not None:
+                    state["typescript"] = trace.typescript
             state["stages"] = trace.stages
             state["timings_ms"] = trace.timings_ms
 

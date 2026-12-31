@@ -36,6 +36,7 @@ import type {
   SpaceProcessor,
   VectorIndex,
 } from "../ports.mjs";
+import { recallStage } from "../recall-diagnostics.mjs";
 import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
   SPAN_SEPARATOR,
@@ -1342,6 +1343,7 @@ export class RecallPipeline {
     transient: readonly Evidence[] = [],
     selection?: RecallRunSelection,
   ): Promise<Evidence[]> {
+    const trace = selection?.trace;
     const cap = Math.max(100, request.limit * this.candidateFactor);
     const history: string[] = [request.query];
     const allChannels: (readonly Candidate[])[] = [];
@@ -1375,15 +1377,16 @@ export class RecallPipeline {
       history.push(next);
     }
 
-    if (selection?.trace) {
+    if (trace) {
       const counts: Record<string, number> = Object.create(null);
       for (const channel of allChannels)
         for (const hit of channel) counts[hit.channel] = (counts[hit.channel] ?? 0) + 1;
-      selection.trace.channels = { ...counts };
+      trace.channels = { ...counts };
     }
     const fused = this.fusion
       .fuse(allChannels)
       .sort((a, b) => b.score - a.score);
+    trace?.stages?.push(["fused", fused.length]);
     const scoreByKey = new Map(fused.map((c) => [refKey(c.ref), c]));
     const transientMap = new Map(transient.map((e) => [refKey(e.ref), e]));
     const resolved = await resolveEvidence(fused.map((c) => c.ref));
@@ -1426,6 +1429,8 @@ export class RecallPipeline {
       items.push(item);
     }
 
+    recallStage(trace, "resolved", items);
+
     // Expanders
     for (const expander of this.options.expanders ?? []) {
       const exp = await expander.expand(
@@ -1448,6 +1453,7 @@ export class RecallPipeline {
     }
 
     items = uniqueEvidence(items);
+    recallStage(trace, "expanded", items);
 
     const applyFilters = async (
       filters: readonly PassageFilter[] | undefined,
@@ -1472,6 +1478,7 @@ export class RecallPipeline {
     };
 
     items = await applyFilters(this.options.passageFilters, items);
+    recallStage(trace, "passage_filtered", items);
 
     // A ranked excerpt must compete in the original order before whole items are packed.
     const fitInRankOrder = this.ranker instanceof BudgetRanker &&
@@ -1493,6 +1500,8 @@ export class RecallPipeline {
       if (!seenRank.has(k)) ranked.push(item);
     }
 
+    recallStage(trace, "ranked", ranked);
+
     // Composition policy & filters
     let composer = this.composer;
     let compFilters = this.options.compositionFilters;
@@ -1506,7 +1515,9 @@ export class RecallPipeline {
     }
 
     const filteredForCompose = await applyFilters(compFilters, ranked);
+    recallStage(trace, "composition_input", filteredForCompose);
     let delivered = [...(await composer.compose(request, filteredForCompose))];
+    recallStage(trace, "composed", delivered);
 
     // Overflow fallback when nothing fits full budget
     if (!delivered.length && filteredForCompose.length && this.options.overflow) {
@@ -1519,6 +1530,7 @@ export class RecallPipeline {
     }
 
     delivered = await applyFilters(this.options.deliveryFilters, delivered);
+    recallStage(trace, "delivery_filtered", delivered);
     return delivered;
   }
 }
