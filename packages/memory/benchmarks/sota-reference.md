@@ -1276,7 +1276,11 @@ LongMemEval-S 的同题原生配对已完成并独立复判，冻结题序前 **
 
 Cachly 的后续配对固定原序第 **9–12** 题，逐题对齐已独立复判的 AI-Memory-Book 与 MemOS OSS 同题记录。原发布适配器离线核验 **181** 份写入请求和 **4** 份查询的摘要，一题一份独立历史。CPU 容器沿用发布镜像、只读模型资产、检索参数与隔离删除协议，预检和原生检索均无生成调用。该段从新的服务实例计数，写入请求成功后才推进序号，可核验同请求重试。
 
-检索目录 `ts-cachly-native-retrieval-longmemeval-09-12.7LM4MjTU` 的 `plan.json` SHA-256 为 `ee5daad47b3ecbeada8bf688e45fa7882af9d2d16089bf6acafa5f6a6908d70f`，`probe.py` 为 `e5ef6e51ab4a0c25cca89bf865cc3d6727d9e88a6f94232068edef3379c48d00`。评分控制器 `ts-cachly-native-score-longmemeval-09-12.wVtz4RNT` 已进入检索等待，`score.py` 为 `be0f627470974d99627ac3c87309e0435417da74c7e108285a8591ef85c944a2`。取得独立检索复核后，评分前将逐题复验 BestMemory 的原生请求、实际正文和裁判交互，匹配成功才复用已有候选作答。本段尚未结算原生配对分数。
+检索目录 `ts-cachly-native-retrieval-longmemeval-09-12.7LM4MjTU` 的 `plan.json` SHA-256 为 `ee5daad47b3ecbeada8bf688e45fa7882af9d2d16089bf6acafa5f6a6908d70f`，`probe.py` 为 `e5ef6e51ab4a0c25cca89bf865cc3d6727d9e88a6f94232068edef3379c48d00`。评分控制器 `ts-cachly-native-score-longmemeval-09-12.wVtz4RNT` 已进入检索等待，`score.py` 为 `be0f627470974d99627ac3c87309e0435417da74c7e108285a8591ef85c944a2`。取得独立检索复核后，评分前将逐题复验 BestMemory 的原生请求、实际正文和裁判交互，匹配成功才复用已有候选作答。
+
+第 **9–12** 题的 **4** 份原生检索与删除收件及原发布适配器均已通过独立核验。**4/4** 题共同有效，TypeScript `1437923` 和同批原生 Cachly 均为 **4/4（100.00%）**。复用原生 MemOS OSS 同题批次的 **4** 份候选作答及裁判交互，原生 Cachly 单独执行 **8** 次模型调用，离线复判新增模型调用为 **0**。检索 `verified.json` SHA-256 为 `def1e4a52856c4044222824ddca9708c62cea24ca748c024a10bdc8246c913f2`，评分目录 `scoring/verified.json` 与同批 `independent.log` 逐字相同，摘要为 `73a9acc0f79b1e69b30d9bdd57e7a7a86c63a08d020e35ddbbf2123eb415f826`。评分计划 `scoring/plan.json` 为 `f691cbd60af912f8c67caf67d481df962351e8caac2a4ad564893235c498d4d7`。
+
+三段覆盖冻结开发序列前 **12/120** 题，共同有效 **12/12**。候选 **10/12（83.33%）** 对同环境原生 Cachly **11/12（91.67%）**，按未舍入分数差 **−8.33** 个百分点（0 胜、11 平、1 负）。已逐题对齐三种原生对照，在相同题目上原生 AI-Memory-Book 和 MemOS OSS 各为 **10/12**。Cachly 相对 AI-Memory-Book 为 **1 胜、11 平、0 负**，相对 MemOS OSS 为 **2 胜、9 平、1 负**。三个批次的 BestMemory 实际作答请求及判分逐题一致。汇总 `ts-longmemeval-first-twelve-cachly-audit.Lc2qz2ZZ/verified.json` SHA-256 为 `a19b68432486f8ea546fcfec6820596a0b304789ea0c388a4dbf0a5d7e5f2c87`，新增模型调用 **0**。
 
 ### AI-Memory-Book 原生检索配对
 
