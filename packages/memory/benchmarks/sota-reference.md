@@ -1255,6 +1255,15 @@ LoCoMo 评分计划 `ts-cachly-pilot-paired-locomo.EiYtCqXf/scoring/plan.json` �
 
 LoCoMo 的原生 Cachly 先导 **5/5** 题均共同有效。TypeScript `1437923` 与同批 Cachly 均为 **5/5（100.00%）**，差 **0.00** 个百分点（0 胜、5 平、0 负）。独立复判核验 **10** 项原生作答交互及 **20** 份实际作答和裁判收件，新增模型调用 **0**。同目录 `scoring/verified.json` 的 SHA-256 为 `5e4a1ed9213534ec57d9acb9aa5a9cf286ecd06f5e80b363be0a58330b7c9fe0`，`scoring/native.json` 为 `4e2d8ed8b22b9d6f0c66d16978213334c2effe9ba2203957520a4e27d2cfd04a`。AI-Memory-Book 同题先导使用该批已核验的候选作答作为复用来源。
 
+原生 LoCoMo 复验按 TypeScript `1437923`、`qwen38-27b@2.0.2` 的冻结顺序纳入 `conv-26` 全部 **152** 题及 `conv-43` 全部 **178** 题。离线预检逐题复建发布版 Cachly 的原生写入与查询请求，并从已独立复判的 MemOS OSS 批次逐题校验 **330/330** 份 BestMemory 请求、实际入模正文和已归档交互。预检新增模型调用 **0**。源归档 SHA-256 为 `781eff2bad4c7ef8eb05eb65a077b6772a2946c5c096d973a41c1b1e83ee69ec`。
+
+| 冻结历史 | 计划题数 | 检索计划 SHA-256 | 候选预检 SHA-256 |
+| --- | ---: | --- | --- |
+| `conv-26`，`ts-cachly-locomo-conv-26.iwkkoyMF` | 152 | `2f9c72118d5c5c68b7e809811d6ad5a8eb4e1557f13d6e5e03d88bc931f9e29f` | `62cc362f8bd2973220c3f798a018d62b6b93fddd25092df9258b83da38551a0a` |
+| `conv-43`，`ts-cachly-locomo-conv-43.BzH3nJkV` | 178 | `c4f06ef91732b4544a73e0ab0115fb286180c7e76d26933b73ec85d59f1a5df8` | `734a6b001d7ec599b836bcc6ef965719f43e403a3a2faf5c96d4c16a7c751347` |
+
+两份历史均在 24 排队。每份在独立发布版 CPU 容器写入和检索，沿用 `top_k = 20` 与 **28,672 字节**上下文限制。第一份等候隔离存储，第二份等候第一份检索结束。评分在相应写入、检索和删除成功且通过独立核验后开始，沿用冻结原生提示、共享生成限流及 **8,192** 作答 token、**512** 裁判 token。Cachly 在两份历史逐题重新作答。最终按共同有效对结算，先导结果单独保留。
+
 LongMemEval-S 原序前 **3/3** 份独立公开历史的 Cachly 原生检索已完成。三份结果与 LoCoMo **5/5** 个查询共 **8/8** 份回执均逐文件核对题单摘要、入模正文和原生服务计数，检索及复核新增生成调用 **0**。完整验证回执 `ts-cachly-native-retrieval-pilot-v4.wQEczkge/verified.json` 的 SHA-256 为 `3e1dd3770cfc282b40e793b83463ba2ed44da08ee3b1482fbea63d153c3b7629`。 同题原生配对已在 24 进入评分，使用 TypeScript `1437923`、同一 Qwen 与原生提示，沿用 **8,192** 个作答 token 和 **512** 个裁判 token。评分计划 `ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ/scoring/plan.json` 的 SHA-256 为 `56a133c9f5211fd1bca13782bafbb51c97e0e90d7e59b48e996ca7fdb2814dcf`。
 
 LongMemEval-S 的同题原生配对已完成并独立复判，冻结题序前 **3/120** 题均共同有效。TypeScript `1437923` **2/3（66.67%）**，同批原生 Cachly **3/3（100.00%）**，差 **−33.33** 个百分点（0 胜、2 平、1 负）。共核验 **6** 项原生作答交互及 **13** 份实际作答和裁判收件，独立复判新增模型调用 **0**。`ts-cachly-pilot-paired-longmemeval-s.WkjWo8BZ/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `45622a320ddce8614f5e5b4ea3b0335fe187ef7d98f6264b5afc9aeb742ee920`，`native.json` 为 `9fab1c69b583263da7896545d3eb6102d1b7ac0cec111882c6d7259e2eec74ab`。
