@@ -2216,6 +2216,10 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 第 **60** 组原生 MAGE 的分批清理恢复沿用冻结候选六步、原生提示、评分及共享准入。按原 **54 GiB** 启动和 **32 GiB** 停止下限保留商店隔离保护。原生 CLI 预检合同逐项匹配，正式进程已完成商店启动并进入原生运行。新目录 `ts-shopping-mage60-preclean-native-recovery.WpfPRaTi/plan.json` SHA-256 为 `e574e25d6b86978cae90e028ed32066f6017a94bc5adb430c62cc5d918064950`。第 **60** 组本次配对主指标尚未签发。
 
+第 **60** 组的原生 MAGE 补跑已完成。核对候选原冻结轨迹与 MAGE 的实际成交价格、**324** 份原生网关收件，复算 **12** 项官方奖励。**6/6** 步共同有效，TypeScript `950d17e` 的 PS 为 **38.89%**、同批原生 MAGE 为 **30.56%**（**+8.33** 个百分点，4 胜、0 平、2 负），两侧 SR 为 **0%**。独立复算新增模型调用 **0**。`ts-shopping-mage60-preclean-native-recovery.WpfPRaTi/pair-060/verified.json` 的 SHA-256 为 `4d51f03447616f589f670e4dc19ff5e2b5900ee1e63b9f8a097e259b13de0d85`，同目录 `paired-official.json` 为 `49793e41bc58bb109fa83f339f9cb3143f3cf40492440e1faecfb4d5dc832417`。
+
+合并复算确认前六组的候选配置、评分环境和逐组回执一致。现有 **7/20** 组，共 **42/42** 步共同有效。等组 PS **41.59% 对同批原生 MAGE 20.99%**（按未舍入分数差 **+20.60** 个百分点，逐步 27 胜、8 平、7 负），两侧 SR 为 **0%**。累计核验 **84** 项官方奖励及 **1,762** 份原生 MAGE 网关收件。总账 `ts-shopping-frozen-coverage-after060.ON1PLNrU/verified.json` 的 SHA-256 为 `58077a82b5ec7d83e91088d312db9c9992e6604d9aaad822d0a0d1fea6ad96d4`。
+
 第 **131** 组的 WebShop Lite 候选已用同一分批清理方式派发隔离补跑。预检绑定 **14,591** 条 Lite 样本的原生商品、价格、属性索引和随机状态等价性，保留候选 `950d17e` 的题序、检查点、六步原生 MAGE 轨迹、实际成交价格和共享准入。控制器等待第 **60** 组的 MAGE 商店进程退出，随后继续核对原辅助模型目录和主机 **54 GiB** 启动余量，运行中的 **32 GiB** 停止下限沿用原值。预检新增模型调用 **0**，该组目前 **0/6** 步共同有效。目录 `ts-shopping-frozen-group131-candidate-preclean.4LTFcqp8` 的 `plan.json` SHA-256 为 `23b3b80f5420826fde48826263faedd98323e6d9bc862d5b2c751d17cda02df2`，`resume-preflight.json` 为 `839dddae06b8d1032aa5dc569342d33bc146dbf7f18a4b3701bdc1807731acaf`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
