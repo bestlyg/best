@@ -661,6 +661,8 @@ ReDial 交付字符中位数为 **851.5→47,886**。EventQA 和 FactCon 的 **2
 
 原运行日志进一步定位 **21** 道无效题为冻结顺序第 **180–200** 题的候选嵌入连接失败。各题在召回阶段记录 `ConnectError`，均无候选生成及有效嵌入收件。该批与 LongMemEval-S 索引故障使用同一辅助模型清单，SHA-256 为 `dd5b35e1ba708788812592d0577262b0b6017b5f84b7041d98cc747b45cb2ea3`。原始 `ts-redial-source-fallback-native200.IKjfrNDE/native.log` SHA-256 为 `2640b88a81ff20d475c6cfd3dc945ab7d1eb0f5b89b69101af438ee0cd7d90b1`。
 
+隔离续跑已核对原 **200** 道题的顺序、**179** 对有效成绩、原生检索与候选装配。私有副本保留 **363** 条来源及其 **363** 条索引记录，逐库核对摘要。续跑准备阶段未复制逐题归档，原有 **179** 份归档在重答完成后用于离线复判。第一次启动因 Python 导入路径优先选中其他 checkout 而退出。第二次启动将冻结 checkout 放在搜索路径首位，已进入 `waiting_for_frozen_auxiliary`。隔离续跑沿用原答题和判分入口，仅尝试第 **180–200** 题。回执 `ts-redial-fallback-embedding-resume-v2.AF7VtXmu/resume-plan.json` SHA-256 为 `da087f4974d4939c8724abd8e513569a7c7725e5e90f9f6b30591dc6da7a996f`。
+
 同一 **150** 道题中，统一预设 `1437923` 的 Recall@5 为 **11.11%**，落后同批原生 MemOS OSS **3.56** 个百分点。两批原生对照的实际正文和逐题判分均 **150/150** 一致，选配较统一预设高 **5.33** 个百分点。该结果覆盖一份公开开发历史，选配继续按来源格式启用。当前控制器等待冻结序列的 **175** 和 **200** 题节点。目录 `ts-redial-source-fallback-native-continuation.Z8A5vrvC` 中 `verified-150.json` 的 SHA-256 为 `bf7235556d01dfb193b5b16f2e6e8b325e7991cd3aa78bacc8a5b0d826ca92f4`，`snapshot-150.json` 为 `22205a33e26df06baa20e60038de3fbfa434fdb5585049fb35b6e22f8f4a632c`。
 
 与历史章节版 `bff48fc` 对齐这 **150** 道题，候选的实际原生请求 **149/150** 逐字一致。同请求重答出现 **3** 次判分变化（2 升、1 降），唯一请求变化的第 **111** 题两次得分均为 **0**。本轮 Recall@5 **16.44%**，历史章节版 **16.11%**，差 **+0.33** 个百分点，三次同请求重答解释了全部分差。两版的原生 MemOS OSS 请求和判分 **150/150** 一致。此项复核逐项复算此前 **113** 道结果，新增模型调用 **0**。目录 `ts-redial-fallback-exact-cross150.OfzlJVC5` 的 `comparison.json` SHA-256 为 `433b9783fc5138783bd98a8b45d1b6c9102cf72800a289d6398e632a1bed351d`。
