@@ -3,12 +3,14 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
+from io import StringIO
 import json
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from audit_mage_webshop import checkout_log, checkout_prices
+from mage_webshop_store import configure_catalog, load_product_catalog
 from run_mage_webshop import STORE_START_TIMEOUT, frozen_bundle, run_store
 
 
@@ -17,7 +19,7 @@ class NativeStoreTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = SimpleNamespace(worker_python=root / "python", assets=root,
-                                   human_attributes=root, dataset=root)
+                                   human_attributes=root, dataset=root, stream_product_catalog=True)
             process = Mock()
             process.poll.side_effect = [None, None, -9]
             process.wait.return_value = -9
@@ -25,11 +27,12 @@ class NativeStoreTests(unittest.TestCase):
             def publish_address(_):
                 (root / "store-address.json").write_text('{"port": 8123}')
 
-            with (patch("run_mage_webshop.subprocess.Popen", return_value=process),
+            with (patch("run_mage_webshop.subprocess.Popen", return_value=process) as start,
                   patch("run_mage_webshop.monotonic", side_effect=[0, 97, 98]),
                   patch("run_mage_webshop.sleep", side_effect=publish_address)):
                 with run_store(args, root, root) as address:
                     self.assertEqual(address, "http://127.0.0.1:8123")
+            self.assertEqual(start.call_args.args[0][-1], "--stream-product-catalog")
             process.terminate.assert_not_called()
             receipt = json.loads((root / "store-process.json").read_bytes())
             self.assertEqual(receipt, {"startup_timeout_seconds": STORE_START_TIMEOUT, "ready_seconds": 98,
@@ -39,19 +42,52 @@ class NativeStoreTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = SimpleNamespace(worker_python=root / "python", assets=root,
-                                   human_attributes=root, dataset=root)
+                                   human_attributes=root, dataset=root, stream_product_catalog=False)
             process = Mock()
             process.poll.return_value = None
             process.wait.return_value = -15
-            with (patch("run_mage_webshop.subprocess.Popen", return_value=process),
+            with (patch("run_mage_webshop.subprocess.Popen", return_value=process) as start,
                   patch("run_mage_webshop.monotonic", side_effect=[0, STORE_START_TIMEOUT])):
                 with self.assertRaisesRegex(TimeoutError, "store did not bind"):
                     with run_store(args, root, root):
                         self.fail("Store unexpectedly reached evaluation")
+            self.assertNotIn("--stream-product-catalog", start.call_args.args[0])
             process.terminate.assert_called_once()
             receipt = json.loads((root / "store-process.json").read_bytes())
             self.assertEqual(receipt, {"startup_timeout_seconds": STORE_START_TIMEOUT, "ready_seconds": None,
                                        "exit_before_cleanup": None, "process_exit": -15})
+
+
+class CatalogTests(unittest.TestCase):
+    def test_parser_matches_native_json_across_read_boundaries(self):
+        source = (' \r\n[ {"id": "1", "O": "报价🙂 \\" } ] ,", "id": "2", '
+                  '"nested": [{"price": -4.5e-8}, true, null]}, {"id": "3"}] \t\n')
+        for chunk_size in (1, 2, 9, 64):
+            with self.subTest(chunk_size=chunk_size):
+                products = load_product_catalog(StringIO(source), chunk_size=chunk_size)
+                self.assertEqual(products, json.loads(source))
+                self.assertIs(next(iter(products[0])), next(iter(products[1])))
+
+    def test_parser_validates_the_entire_catalog(self):
+        self.assertEqual(load_product_catalog(StringIO("[ \n ] \r\n"), chunk_size=2), [])
+        for invalid in ("[{}", "[{},]", "[1]", "[{} {}]", "[{}] true", '[{"truncated":'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                load_product_catalog(StringIO(invalid), chunk_size=3)
+
+    def test_streaming_applies_only_to_the_product_file(self):
+        with TemporaryDirectory() as directory:
+            catalog = Path(directory) / "items_shuffle.json"
+            catalog.write_text('[{"asin": "test"}]')
+            attributes = Path(directory) / "attributes.json"
+            attributes.write_text('{"test": ["fiction"]}')
+            engine = SimpleNamespace(json=json)
+            configure_catalog(engine, catalog, stream_catalog=True)
+            with (catalog.open() as products, attributes.open() as attrs,
+                  patch("mage_webshop_store.load_product_catalog", wraps=load_product_catalog) as streamed):
+                self.assertEqual(engine.json.load(products), [{"asin": "test"}])
+                self.assertEqual(engine.json.load(attrs), {"test": ["fiction"]})
+                self.assertEqual(engine.json.loads('{"id": "test"}'), {"id": "test"})
+            streamed.assert_called_once_with(products)
 
 
 class CheckoutAuditTests(unittest.TestCase):

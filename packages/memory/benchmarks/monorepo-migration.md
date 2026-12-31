@@ -2091,6 +2091,10 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 目录 `ts-shopping-mage60-stock-memory-profile.1xt9e43n` 的 `plan.json` SHA-256 为 `71a6207683a0b5c551deee3dc1822a309d353f32357452edd7d5e33d602bd9f1`，`verified.json` 为 `f2bb8794a1b3255480c552162a075ffe6901926f398b7a128550de5a0e889ac8`，采样 `memory.jsonl` 为 `be172e4f6ed1051c36b31bcfa8080e6e499969af607e08fff4e6b4c6be52032a`。
 
+增量解码选项只作用于 `items_shuffle.json`，保留商品数组的顺序、字段、键共享和原生预处理。使用评估机原生 Python **3.9**，对同一冻结商品库开头 **14,591** 条完整记录逐条比较标准 `json.load` 与增量解码结果。记录和字段的顺序一致，序列化摘要均为 `0891dc23b493d625012a2c659e9a19bf1a8fab8009b0b6261c9cc4305b7b2a00`。回执 `ts-shopping-mage-catalog-equivalence.AK3wS7Yq/verified.json` SHA-256 为 `2e5ed713a54ffb604d5d2243be53b59bf3f7a42e74c8392186922b74c0663fef`。
+
+用增量解码运行完整 **5,479,720,229** 字节商品库及冻结 Lucene 索引。第 **60** 组原归档的页面、搜索和商品详情三条 GET 均返回 HTTP **200**。在同一 **32 GiB** 停止下限下，**271** 次采样的主机可用内存最低 **41.03 GiB**，商店峰值常驻内存 **15.13 GiB**。原读取方式的试验在加载中提前停止，只有停止前采样，因而无法计算两种方式的完整峰值差。此次验证新增模型调用和成交均为 **0**。目录 `ts-shopping-mage60-stream-memory-profile.p6LnLEhJ` 的 `verified.json` SHA-256 为 `3c4c152fa07e79d6ca2775082d9422b3b4aa4d246719d90b8b647c43d9b8c645`，`memory.jsonl` 为 `6865de0701e8777eaa6ef010a119fb32bbb496ad1f1af2e5a0ce06176cdfcacb`。本地离线协议回归 **306** 项及 **54** 个子测试通过。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。

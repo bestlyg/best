@@ -1595,6 +1595,8 @@ uv run --no-project scripts/eval.py --remote liyigang@192.168.110.24 \
 
 在 24 注入已授权的 `BEST_MEMORY_API_KEY`，从仓库根目录执行。可选择冻结 Advanced 已结算的公开开发组，也可与尚在运行的 Advanced 并行。商品库、面板、上游源码压缩包及 MAGE 人工属性文件按摘要校验。添加 `--preflight` 并使用另一个输出目录可先校验 MAGE 材料。
 
+可用 `--stream-product-catalog` 增量解码完整商品 JSON。原生商店仍按原顺序取得全部商品对象，并使用冻结的属性文件和 Lucene 索引。启用时，原生运行契约记录读取模式和商店进程源码摘要。加 `--preflight` 可先核验契约，完整结果按下方共同评分入口复判。
+
 受审计的 Shopping Agent 调用收到空白 `stop` 回复时最多重发一次完全相同的请求。两次尝试均写入网关收件，空白回复单独计数。完整原生结果仍须通过官方共同评分。
 
 ```bash

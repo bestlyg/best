@@ -3,10 +3,83 @@
 import importlib
 import json
 from pathlib import Path
+import re
 import sys
+from types import SimpleNamespace
 
 
-def serve(mage, assets, human_attributes, dataset, address_file):
+_JSON_SPACE = re.compile(r"[ \t\r\n]*")
+
+
+def load_product_catalog(stream, *, chunk_size=1024 * 1024):
+    """Decode the ordered catalog using the stdlib without retaining its full JSON text."""
+    buffer = ""
+    cursor = 0
+    keys = {}
+
+    def share_keys(pairs):
+        # json.load shares keys within a document. Keep sharing them across decoded rows.
+        return {keys.setdefault(key, key): value for key, value in pairs}
+
+    decoder = json.JSONDecoder(object_pairs_hook=share_keys)
+
+    def next_token():
+        nonlocal buffer, cursor
+        while True:
+            cursor = _JSON_SPACE.match(buffer, cursor).end()
+            if cursor < len(buffer):
+                return buffer[cursor]
+            buffer = stream.read(chunk_size)
+            cursor = 0
+            if not buffer:
+                return ""
+
+    if next_token() != "[":
+        raise ValueError("Expected an array of Shopping products")
+    cursor += 1
+    products = []
+    token = next_token()
+    if token != "]":
+        while True:
+            if token != "{":
+                raise ValueError("Expected a Shopping product object")
+            while True:
+                try:
+                    product, cursor = decoder.raw_decode(buffer, cursor)
+                    break
+                except json.JSONDecodeError:
+                    unread = buffer[cursor:]
+                    more = stream.read(max(chunk_size, len(unread)))
+                    if not more:
+                        raise
+                    buffer = unread + more
+                    cursor = 0
+            products.append(product)
+            token = next_token()
+            if token != ",":
+                break
+            cursor += 1
+            token = next_token()
+    if token != "]":
+        raise ValueError("Expected the end of the Shopping catalog")
+    cursor += 1
+    if next_token():
+        raise ValueError("Unexpected data after the Shopping catalog")
+    return products
+
+
+def configure_catalog(engine, path, stream_catalog):
+    if stream_catalog:
+        # Only switch the product file. Attribute files and Lucene documents use native JSON.
+        def load(stream):
+            if stream.name == str(path):
+                return load_product_catalog(stream)
+            return json.load(stream)
+
+        engine.json = SimpleNamespace(load=load, loads=json.loads)
+
+
+def serve(mage, assets, human_attributes, dataset, address_file, *, stream_catalog=False):
     """仅监听回环地址，由上层评估进程管理生命周期。"""
     sys.path.insert(0, str(mage / "benchmark/webshop/WebShopEnv"))
     from flask import request
@@ -15,7 +88,9 @@ def serve(mage, assets, human_attributes, dataset, address_file):
 
     store = importlib.import_module("web_agent_site.app")
     engine = importlib.import_module("web_agent_site.engine.engine")
-    store.DEFAULT_FILE_PATH = str(assets / "items_shuffle.json")
+    catalog = assets / "items_shuffle.json"
+    store.DEFAULT_FILE_PATH = str(catalog)
+    configure_catalog(engine, catalog, stream_catalog)
     store.BUNDLE_GOAL_PATH = str(dataset)
     engine.DEFAULT_ATTR_PATH = str(assets / "items_ins_v2.json")
     engine.HUMAN_ATTR_PATH = str(human_attributes)
@@ -46,4 +121,8 @@ def serve(mage, assets, human_attributes, dataset, address_file):
 
 
 if __name__ == "__main__":
-    serve(*(Path(value) for value in sys.argv[1:]))
+    arguments = sys.argv[1:]
+    stream_catalog = arguments[-1:] == ["--stream-product-catalog"]
+    if stream_catalog:
+        arguments = arguments[:-1]
+    serve(*(Path(value) for value in arguments), stream_catalog=stream_catalog)
