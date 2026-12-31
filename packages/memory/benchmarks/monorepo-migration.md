@@ -1096,6 +1096,16 @@ ReDial 的 50 份候选正文均低于四分之一预算，同批 Recall@5 落�
 
 `ts-qwen202-shortlist24-native.Wl5oUGJr/verified.json` SHA-256 为 `f388c12d50d38e11fcab3f2bfec37b2ab2ecd7b80f686c13de026bcbd9dd5e80`，同目录独立复算 `independent-stdout.json` 为 `ecb56609f4867e9d87f2d5e2bc8fab10511de552ed3d93fe4f8dfe244cd469af`。
 
+#### 固定宽度的题面词项覆盖试验
+
+在已有交叉编码重排的同一批候选及分数上测试 `improve_query_coverage`。选配保留排名靠前的全部已选片段，只允许换掉末位。替代片段须来自同一批已获准并已打分的候选，字符数不超过原末位，保留原短名单已覆盖的题面词项，并至少增加一个题面词项。满足条件时优先选重排分数最高的替代片段。短名单仍为最多 **12** 段，原置信门槛、候选输入、精排次数及原生问答协议沿用统一预设。条件只读取本次查询与已获准片段。
+
+实现提交为 `96170bc9`，基于冻结 `1437923` 的评测分支提交为 `93177e71`。主线版本的 SDK 回归通过 **82** 项 TypeScript、**453** 项 Python／跨语言测试及 **79** 个子测试。冻结回移植的双端定向用例也通过，覆盖固定短名单宽度、保留原查询覆盖、跳过过长替代片段和两臂重排输入一致。选配仍在试验分支。
+
+冻结公开开发题按历史取第 **31–35** 题，ReDial 另取第 **131–135** 题。覆盖 EventQA 五份历史 **25** 题、FactCon 三项各 **5** 题、ReDial **10** 题，合计九份历史、**50** 题。对照使用原已核验的 MemOS OSS 与 agentmemory 原生归档。已独立逐字核对原候选和同题竞品的 **100** 份原生请求及原判分，新增模型调用 **0**。两臂新请求逐字相同的题复用已核验原作答。正文改变时，按题序轮换先答，沿用原生模板、模型、输出上限和共享生成准入，再独立复判。
+
+回放计划 `ts-qwen202-query-coverage-shortlist.shcXoS62/plan.json` SHA-256 为 `a64253a50e25ecf35a8ce1c39442be0046ae6496c2f8a668156417aab8655728`。原生作答核查 `ts-qwen202-query-coverage-shortlist-native.QrK2Vxj3/origin-preflight.json` 为 `05ebe1486b6eb449f210609b4435c744efc3ed51a082794f15d6a11ede3cbdac`。两个控制器已运行，回放在等原辅助模型目录恢复，原生评分在等已核验的新交付。当前试验分数仍待结算，最终留出继续封存。
+
 #### TypeScript 交付后补查复放
 
 `780768e` 补齐 TypeScript 召回链对 `delivery_expander`、`supplement_filters` 和 `supplement_ranker` 的执行。新增来源绑定本次已交付的证据，必须通过授权、过滤、排序和剩余预算检查。最终交付时仍需保有至少一个可见的关联证据。SDK 回归覆盖原交付顺序、名单收窄、段落坐标、预算及补查时撤回。
