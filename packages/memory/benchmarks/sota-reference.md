@@ -1381,6 +1381,8 @@ AI-Memory-Book 的原生适配器以 **45,000 UTF-8 字节**约束一份共享�
 
 离线核验 `ts-locomo-native-render-budget-audit-v2._cpothow/verified.json` SHA-256 为 `4de907558a7cd11e8d6d1f521551e63dc80de84f89cd5bdbe105501f03aa2eb7`。评分目录为 `ts-locomo-book-equal-char-budget.WTSPdoOQ`，`conv-26/scoring/plan.json` SHA-256 为 `01aa39e8b39bf40dcffe1328a33e908958b52e95e49f48739b36eaab0285e83c`，`conv-43/scoring/plan.json` 为 `a0a32356bc42f99c2ac5eb8c35c353d289cee3ebf449e0187aad63b346f95036`。两份预检逐题核验并复用已有候选作答，新增生成调用均为 **0**，限额后的原生对照作答在途。
 
+在同一批 **40** 道预注册开发题上逐条核验 **57** 个可定位标注。TypeScript 候选完整交付 **53/57** 条，AI-Memory-Book 发布预算下为 **56/57** 条，限额后为 **51/57** 条。分历史计，`conv-26` 为 **31/33、32/33、28/33**，`conv-43` 为 **22/24、24/24、23/24**。此次完整原话核对只访问检索和候选入模正文，新增模型调用 **0**，作答准确率仍待原生判分。回执 `ts-locomo-native-bounded-evidence.2qeyTbNx/verified.json` SHA-256 为 `7c05dbd3381f8540715d39494e77f4aa585525db4feaef5c119bf0ae714c9f99`。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
