@@ -2095,6 +2095,8 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 用增量解码运行完整 **5,479,720,229** 字节商品库及冻结 Lucene 索引。第 **60** 组原归档的页面、搜索和商品详情三条 GET 均返回 HTTP **200**。在同一 **32 GiB** 停止下限下，**271** 次采样的主机可用内存最低 **41.03 GiB**，商店峰值常驻内存 **15.13 GiB**。原读取方式的试验在加载中提前停止，只有停止前采样，因而无法计算两种方式的完整峰值差。此次验证新增模型调用和成交均为 **0**。目录 `ts-shopping-mage60-stream-memory-profile.p6LnLEhJ` 的 `verified.json` SHA-256 为 `3c4c152fa07e79d6ca2775082d9422b3b4aa4d246719d90b8b647c43d9b8c645`，`memory.jsonl` 为 `6865de0701e8777eaa6ef010a119fb32bbb496ad1f1af2e5a0ce06176cdfcacb`。本地离线协议回归 **306** 项及 **54** 个子测试通过。
 
+第 **60** 组原生 MAGE 的增量解码补跑已进入正式开发执行。新契约相较历史失败批次仅增加商品解码模式和商店进程源码摘要，实际契约与预检逐项一致。已核验候选 **6** 步和 **7** 份原生收件，沿原生提示、判分和共享准入执行 MAGE，并记录主机可用内存和商店信号。首次核验确认原生商店进程已被采样，当前尚无新增有效配对。目录 `ts-shopping-mage60-stream-native-recovery.NfDvaUDu` 的 `plan.json` SHA-256 为 `eea6caaac9fe0f5046590ea93fe92a93250826e661ba2bd8b9d259b4a4141ece`，预检和实际契约摘要均为 `effbe816ee8fe658da355070497db209b7b8a0aa0bed06da891a114694874d64`。首次派发因启动脚本仅有读取权限而未进入预检，保留原启动错误，随后由 Bash 读取同一脚本。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
