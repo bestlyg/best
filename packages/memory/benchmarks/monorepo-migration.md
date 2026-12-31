@@ -633,6 +633,12 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 第 **11** 题已完成独立复判，两臂均答对。前 **12/120** 道题已连续覆盖，**12/12** 对共同有效。TypeScript `1437923` 与同批原生 MemOS OSS 均为 **10/12（83.33%）**，差 **0.00** 个百分点（1 胜、10 平、1 负）。复核其余 **11** 题原件和独立判分逐项一致，累计核验 **24** 份原生作答交互，汇总新增模型调用 **0**。`ts-longmemeval-qwen202-prefix12-closed.8KLndwEO/verified.json` 的 SHA-256 为 `38d3c2f0d937ecf4125860429d70d12cc444e0c8f6bac986343af43c50f28284`。
 
+按原冻结序列复核第 **13–20** 题的来源入口。24 用同一 TypeScript `1437923`、`qwen38-27b@2.0.2` 装配和 Node **24.11.0**，在八个隔离空库中通过评估桥接写入并按授权读回全部 **3,950** 条来源。逐条核对版本引用、正文、发言者与发生时间，八份收窄读权限的探针均返回空。第 **13** 题的 **500** 条来源全部读回，其中最长原文 **41,855** 字符。闭合库逐份核对均只有原文版本，派生版本及处理器游标数量均为 **0**。本轮新增模型调用 **0**。
+
+来源复核 `ts-longmemeval-qwen202-positions13-20-source-roundtrip.ZVca64wB/verified.json` SHA-256 为 `9ffaa22b7b341ff925e5f55b4f48c6ac877ed483ff0d4e68af29f4c26fc07583`，同目录 `plan.json` 为 `0cc64a8454abc709f2aae68735eed4394501ec5f9bd3784151c8e5c25a473960`。本次验证覆盖原始来源写入与读回，原生配对沿用既有冻结批次。
+
+在第 **13** 题闭合来源库的私有副本中，以同一 TypeScript 装配运行 `sync_index`，用固定测试向量隔离实际分块与写入。**500/500** 个来源共写入 **1,032** 个向量区间，最长 **41,855** 字符来源写入 **64** 个区间，各来源均未超出 **64** 个区间上限。同一进程再次同步新增嵌入调用 **0**。首个探针误要求存在持久向量游标，写入完成后断言退出。当前评估桥接使用进程内游标，修正后的探针逐源核对实际向量和同进程续跑。复核未使用线上嵌入或生成服务。回执 `ts-longmemeval-qwen202-position13-vector-probe-v2.V6xbeVhb/verified.json` SHA-256 为 `ab42fecc9a0f15476f4dbaa942ac16bd19020a5c366b67cfa30977d33e06a867`，同目录 `plan.json` 为 `d81041a6da9e308069051a02d1b3556ece2d4981c4e4b746b1013b41fbedbf49`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
