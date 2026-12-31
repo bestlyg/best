@@ -593,15 +593,15 @@ Counterparts Conan 的下一处独立复判固定为原序前 **250/330** 道题
 
 后续控制器 `ts-locomo-qwen202-counterparts-prefix300-330.UGGCD3yA` 已核对 **270** 题回执，按原题序在 **300** 题及完整 **330** 题执行离线独立复判。每一处先核对前一份已签发快照，再重新校验两侧实际请求与官方判分。首次核验时原生评分已提交 **271** 道。离线复判入口 `audit.py` SHA-256 为 `196764a3732493746f66f8d70c72df4b879fd853391eaaf0de1617eff6efa6de`。
 
-按原题号对齐独立复判的 MemOS OSS 和 Counterparts Conan 批次，重合 **133** 题。BestMemory 的实际正文和作答请求摘要 **133/133** 逐题相同，原生模板、模型、思考、输出预算、辅助服务和共享限流一致。**110/133** 题四侧共同有效。保留两次独立 BestMemory 作答，候选回答文本 **54/110** 逐字一致，官方判分 **105/110** 一致。
+按原题号对齐已独立复判的 MemOS OSS 与第 **270** 题 Counterparts Conan 批次，重合 **148** 题。BestMemory 的实际正文和作答请求摘要 **148/148** 逐题相同，核对原生模板、模型、思考、输出预算、辅助服务和共享限流。**122/148** 题四侧共同有效。保留两批独立作答，BestMemory 的回答文本 **58/122** 逐字一致，官方判分 **116/122** 一致。
 
 | 同题配对 | 左侧 | 右侧 | 左侧百分点差 | 左侧胜 / 平 / 负 |
 | --- | ---: | ---: | ---: | ---: |
-| BestMemory 对原生 Counterparts Conan | 102/110（92.73%） | 91/110（82.73%） | +10.00 | 11 / 99 / 0 |
-| BestMemory 对原生 MemOS OSS | 101/110（91.82%） | 89/110（80.91%） | +10.91 | 16 / 90 / 4 |
-| 原生 Counterparts Conan 对原生 MemOS OSS，跨批同题 | 91/110（82.73%） | 89/110（80.91%） | +1.82 | 14 / 84 / 12 |
+| BestMemory 对原生 Counterparts Conan | 113/122（92.62%） | 102/122（83.61%） | +9.02 | 12 / 109 / 1 |
+| BestMemory 对原生 MemOS OSS | 113/122（92.62%） | 99/122（81.15%） | +11.48 | 18 / 100 / 4 |
+| 原生 Counterparts Conan 对原生 MemOS OSS，跨批同题 | 102/122（83.61%） | 99/122（81.15%） | +2.46 | 16 / 93 / 13 |
 
-跨批同题复核绑定两份 MemOS OSS 独立复判和一份 Counterparts Conan 独立复判，并在相同分母上统计各自成绩。项目主对照按原冻结协议结算。目录 `ts-locomo-qwen202-native-control-overlap.GqRZOZDN` 的 `verified.json` SHA-256 为 `3a5e0e6669a9333a97011f1756be9ad786bc143012c6f9b709d0b80fee55f50f`，新增模型调用 **0**。
+跨批同题复核逐项重建原 **133** 题的对齐结果，新增 **15** 道同题，其中 **12** 道四侧共同有效。项目主对照按原冻结协议结算。原交集回执 `ts-locomo-qwen202-native-control-overlap.GqRZOZDN/verified.json` SHA-256 为 `3a5e0e6669a9333a97011f1756be9ad786bc143012c6f9b709d0b80fee55f50f`，更新后的 `ts-locomo-qwen202-native-control-overlap270.qsqc5HC1/verified.json` 为 `c31f4d43847a675303332537003c057d51c1f9011937c39a74ee1b2b5151f067`。新增模型调用 **0**。
 
 #### 2.0.2 统一预设的 LongMemEval-S 原生复验
 
