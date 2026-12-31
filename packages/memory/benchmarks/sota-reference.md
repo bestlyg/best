@@ -1286,6 +1286,10 @@ Cachly 原生检索继续按冻结题序执行第 **13–20** 题。逐项核对
 
 评分控制器 `ts-cachly-native-score-longmemeval-13-20.ULqIkGvt` 已核对两份冻结计划对第 **13–20** 题的覆盖，当前等待原生 Cachly 检索的独立回执。待原生 MemOS OSS 的同题 BestMemory 作答与裁判交换核验后，复用已匹配的候选作答，在共享限流下执行原生 Cachly 作答。调度新增模型调用 **0**，`score.py` SHA-256 为 `5d3e19e8b44b7976c47024c9468c312c2182357b308a677d22d581fdbe81c9d0`。
 
+原生 Cachly 原批在第 **19** 题搜索后记录一次重排失败，健康检查退出。离线核验此前已完成写入、查询、删除及健康检查的第 **13–18** 题，共 **6/8** 份原生检索有效，未重新执行检索。目录 `ts-cachly-terminal-prefix13-18.bT43P84W` 的 `closed-native.json` SHA-256 为 `f787b647dc72a09bede03a8cbf8e9a2dcc2f926ba3b06784ffa378d3261f1c30`。第 **14–18** 题的候选暂缺可评分交付。第 **19、20** 题核对全部原写入与查询摘要后，按顺序各用一个独立容器续跑，`ts-cachly-native-isolated-19-20.jiGmCkpN/plan.json` 为 `8ddb3ea3576f482820f744d74869a57fcae9b4e042d50803b3584a5da62f0ed3`。
+
+第 **13** 题 **1/1** 对共同有效，TypeScript `1437923` 和同环境原生 Cachly 均为 **1/1**。保留原第 **13–20** 题分配的先行顺序，核验并复用原生 MemOS OSS 批次同题候选作答与判分。Cachly 单独作答，独立复判覆盖两份作答交换。累计前 **13/120** 题均已完成配对，候选 **11/13（84.62%）**，Cachly **12/13（92.31%）**，差 **−7.69** 个百分点（0 胜、12 平、1 负）。`ts-cachly-terminal-prefix13-18.bT43P84W/scoring/verified.json` 和同批 `independent.log` 逐字相同，SHA-256 为 `8270f03d783afd12a1651ae9fd76561e9c3696b0e617da07052a4533c0d780e1`。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
