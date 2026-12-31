@@ -653,7 +653,7 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 在八份额外隔离副本中，以冻结 TypeScript 桥接逐条核对 **3,973** 条来源的版本引用、原文、发言者与时间。八份收窄权限探针均返回空。用有限测试向量完成 **5,443/5,443** 个版本索引，共 **9,441** 个区间。每库在同一引擎再次同步均新增 **0** 次嵌入调用。原形成库摘要逐份保持一致，线上辅助模型与生成调用均为 **0**。隔离验收回执 `ts-longmemeval-qwen202-index-recovery-audit.B5e4P7gZ/verified.json` 的 SHA-256 为 `b9bceed80e2b8198e8b11d449a5847bad8b10791ad9cecb66fc2dbee2fd7e1fa`。
 
-续跑控制器已进入 `waiting_for_frozen_auxiliary`，使用相同题序、候选装配、共享限流和逐题核验的 MemOS OSS 原生检索。第一次派发在检查暂存 checkout 的绝对路径时退出。第二次派发核对原执行脚本的字节摘要及 Git 提交，完成八个形成库的隔离复制。续跑只复制语义库及正文，从索引开始并在出具候选上下文后执行原生作答和独立复判。目录 `ts-longmemeval-qwen202-index-recovery-14-21-v2.BSLij5fc` 的 `plan.json` SHA-256 为 `651a537e910b2204263254d267922c5a6c322d28e897689df01c9eb5450063e7`。该续跑尚未产出有效配对。
+续跑控制器已进入 `waiting_for_frozen_auxiliary`，使用相同题序、候选装配、共享限流和逐题核验的 MemOS OSS 原生检索。第一次派发在检查暂存 checkout 的绝对路径时退出。第二次派发核对原执行脚本的字节摘要及 Git 提交，完成八个形成库的隔离复制。续跑只复制语义库及正文，从索引开始并在出具候选上下文后执行原生作答和独立复判。目录 `ts-longmemeval-qwen202-index-recovery-14-21-v2.BSLij5fc` 的 `plan.json` SHA-256 为 `651a537e910b2204263254d267922c5a6c322d28e897689df01c9eb5450063e7`。离线调用冻结评估入口，逐字段重建原 **120** 道题评分协议，核对实际续跑顺序为第 **14–21** 题。重建新增模型调用为 **0**。同目录 `offline-resume-verification.json` SHA-256 为 `0287c64670eb800987d409bb4b6f0a59f8ac0ccf190281a76cfba49e84a57b2e`。该续跑尚未产出有效配对。
 
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
