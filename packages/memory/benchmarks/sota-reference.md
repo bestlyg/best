@@ -1282,6 +1282,8 @@ Cachly 的后续配对固定原序第 **9–12** 题，逐题对齐已独立复�
 
 三段覆盖冻结开发序列前 **12/120** 题，共同有效 **12/12**。候选 **10/12（83.33%）** 对同环境原生 Cachly **11/12（91.67%）**，按未舍入分数差 **−8.33** 个百分点（0 胜、11 平、1 负）。已逐题对齐三种原生对照，在相同题目上原生 AI-Memory-Book 和 MemOS OSS 各为 **10/12**。Cachly 相对 AI-Memory-Book 为 **1 胜、11 平、0 负**，相对 MemOS OSS 为 **2 胜、9 平、1 负**。三个批次的 BestMemory 实际作答请求及判分逐题一致。汇总 `ts-longmemeval-first-twelve-cachly-audit.Lc2qz2ZZ/verified.json` SHA-256 为 `a19b68432486f8ea546fcfec6820596a0b304789ea0c388a4dbf0a5d7e5f2c87`，新增模型调用 **0**。
 
+Cachly 原生检索继续按冻结题序执行第 **13–20** 题。逐项核对 **396** 份写入请求和 **8** 份查询请求，并绑定前一段独立评分。沿用发布镜像、只读模型资产、CPU 配置和隔离删除协议。第 **9–12** 题的容器已确认回收，新控制器进入模型加载。预检模型调用为 **0**。目录 `ts-cachly-native-retrieval-longmemeval-13-20.QHKQTVlg` 的 `plan.json` SHA-256 为 `bb2231b7ae16ff0ae1872ef52db17174dcb034f7a0906fbd2c1b7af8d14993fb`。新题的原生检索及配对成绩待复核。
+
 ### AI-Memory-Book 原生检索配对
 
 OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500）**，其 reader 使用 `gpt-6.2-sol high`、独立提示和更大的历史预算，公开数据参与开发。按默认评估模型运行的厂商报告中，Maasv 为 **91.20%（456/500）**。Maasv 榜单后端 `0.4.48` 未取得可部署版本，PyPI 现有的两份旧预览已撤回。 [LongMemEval-S 榜单](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/benchmark_results/longmemeval.md) · [AI-Memory-Book 协议](https://github.com/MemTensor/OmniMemEval/blob/b591065cf6190d63f1a13808dc0a0b942b3cbafc/docs/user_memory/aimemorybook.md) · [Maasv PyPI](https://pypi.org/project/maasv/)
