@@ -667,6 +667,8 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 同一原批随后闭合第 **22、23** 题。两题的画像形成均已完成，索引阶段分别记录一次包含两次连接尝试的 `ConnectError` 收件，召回调用均为 **0**。第 **22** 题为 **537** 条来源和 **123** 条派生记忆，第 **23** 题为 **556** 条来源和 **217** 条派生记忆。第 **22** 题已按单题原生检索计划隔离复制形成库并进入同一辅助模型等待队列，`ts-longmemeval-qwen202-index-recovery-22.5VJkD2gU/plan.json` SHA-256 为 `457b027f21abbada860b0fdb309e4b68987d536af4e9cd1d75484fc0a402fa08`。第 **23** 题的原生检索与第 **24** 题共用冻结分片，第 **24** 题仍在形成。
 
+第 **24** 题落盘后，核对第 **23、24** 题共同冻结分片，原候选两题均在索引阶段收到包含两次尝试的嵌入 `ConnectError`，两题的召回模型调用各为 **0**。成熟形成库的来源和派生记录分别为 **556 + 217** 和 **509 + 207**，处理器游标已跟齐提交版本。两份数据库和正文已复制到独立目录，并核对原生 MemOS OSS 第 **23–24** 题检索快照。原冻结批该分片 **0/2** 对有效，索引恢复控制器等待原共享辅助服务。恢复沿用同题两题分片、原生提示、共享限流和官方判分。目录 `ts-longmemeval-qwen202-index-recovery-23-24.zBion8HA/plan.json` SHA-256 为 `1d85483f6fea9ee98743afdb86d53c0d47f6b03136a9113dca571b036422bc1a`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：

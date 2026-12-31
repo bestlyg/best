@@ -1383,7 +1383,11 @@ AI-Memory-Book 的原生适配器以 **45,000 UTF-8 字节**约束一份共享�
 
 离线核验 `ts-locomo-native-render-budget-audit-v2._cpothow/verified.json` SHA-256 为 `4de907558a7cd11e8d6d1f521551e63dc80de84f89cd5bdbe105501f03aa2eb7`。评分目录为 `ts-locomo-book-equal-char-budget.WTSPdoOQ`，`conv-26/scoring/plan.json` SHA-256 为 `01aa39e8b39bf40dcffe1328a33e908958b52e95e49f48739b36eaab0285e83c`，`conv-43/scoring/plan.json` 为 `a0a32356bc42f99c2ac5eb8c35c353d289cee3ebf449e0187aad63b346f95036`。两份预检逐题核验并复用已有候选作答，新增生成调用均为 **0**，限额后的原生对照作答在途。
 
-在同一批 **40** 道预注册开发题上逐条核验 **57** 个可定位标注。TypeScript 候选完整交付 **53/57** 条，AI-Memory-Book 发布预算下为 **56/57** 条，限额后为 **51/57** 条。分历史计，`conv-26` 为 **31/33、32/33、28/33**，`conv-43` 为 **22/24、24/24、23/24**。此次完整原话核对只访问检索和候选入模正文，新增模型调用 **0**，作答准确率仍待原生判分。回执 `ts-locomo-native-bounded-evidence.2qeyTbNx/verified.json` SHA-256 为 `7c05dbd3381f8540715d39494e77f4aa585525db4feaef5c119bf0ae714c9f99`。
+在同一批 **40** 道预注册开发题上逐条核验 **57** 个可定位标注。TypeScript 候选完整交付 **53/57** 条，AI-Memory-Book 发布预算下为 **56/57** 条，限额后为 **51/57** 条。分历史计，`conv-26` 为 **31/33、32/33、28/33**，`conv-43` 为 **22/24、24/24、23/24**。此次完整原话核对只访问检索和候选入模正文，新增模型调用 **0**。回执 `ts-locomo-native-bounded-evidence.2qeyTbNx/verified.json` SHA-256 为 `7c05dbd3381f8540715d39494e77f4aa585525db4feaef5c119bf0ae714c9f99`。
+
+首份历史 `conv-26` 的首 **20** 道冻结题已重新核验发布预算与 **48,000 UTF-8 字节**限额两种原生作答及裁判。限额批有 **18/20** 对共同有效，TypeScript `1437923` **17/18（94.44%）**，原生 AI-Memory-Book **16/18（88.89%）**，按未舍入分数差 **+5.56** 个百分点（1 胜、17 平、0 负）。发布预算下同题 **17/20** 对共同有效，两侧均为 **16/17**。两轮四侧共同有效的 **17** 题中，候选两次均为 **16/17**，原生对照从发布预算的 **16/17** 到限额的 **15/17**。结果仅归属于该段冻结开发前缀的渲染预算消融。
+
+逐题复核候选作答请求 **20/20** 份一致，**19/20** 份候选作答及判分交换一致，四侧有效题的候选判分全部一致。实际记忆正文字节中位数为候选 **32,169**、原生发布预算 **88,847**、原生限额 **47,974**。限额约束的是正文上限，各臂实际用量仍有差异。原生限额评分 `ts-locomo-book-equal-char-budget.WTSPdoOQ/conv-26/scoring/verified.json` SHA-256 为 `42d2d5dfd13f505c98fd573c4a59054b9deac0e018bbc260f44803827bfdc2b9`，逐题复判及预算对账 `ts-locomo-matched-budget-native-audit-v3.LSfEZDq2/conv-26.json` 为 `caea62b5474283a108efa0aad5a9a5841f46cea37e9bd72e4e3d54b54292cb50`。离线对账未新增模型调用，第二份历史在两种原生预算各落盘前 **20** 道后按同一口径复算。
 
 ### PersonaMem-v2 公开检索归档
 
