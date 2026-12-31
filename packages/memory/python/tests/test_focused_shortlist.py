@@ -57,6 +57,26 @@ class FocusedShortlistTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 CrossEncoderPassageConfig(**kwargs)
 
+    async def test_query_coverage_replaces_only_the_tail_with_no_loss_in_coverage(self):
+        space = SpaceRef("t", "coverage")
+        texts = ["valve log", "pressure readout", "sensor", "sensor pressure long", "sensor pressure"]
+        refs = [SourceRef(space, "inline", str(index), "1") for index in range(len(texts))]
+        passages = {ref: (TextChunk(0, len(text), text),) for ref, text in zip(refs, texts, strict=True)}
+        scorer = _StaticScorer([.95, .85, .75, .65, .55])
+        baseline = CrossEncoderPassageFilter(CrossEncoderPassageConfig(max_passages=2), scorer)
+        coverage = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_passages=2, improve_query_coverage=True), scorer,
+        )
+        query = "valve pressure sensor"
+        self.assertEqual(list(await baseline.select(query, passages)), refs[:2])
+        self.assertEqual(list(await coverage.select(query, passages)), [refs[0], refs[4]])
+        self.assertEqual(scorer.calls, [(query, texts), (query, texts)])
+        self.assertEqual(list(await coverage.select("valve pressure", passages)), refs[:2])
+        winner = CrossEncoderPassageFilter(
+            CrossEncoderPassageConfig(max_passages=1, improve_query_coverage=True), scorer,
+        )
+        self.assertEqual(list(await winner.select(query, passages)), refs[:1])
+
     async def test_abstains_on_diffuse_scores_and_preserves_original_wide_source(self):
         space = SpaceRef("t", "s")
         ref = SourceRef(space, "inline", "book:0", "1")

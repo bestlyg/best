@@ -839,6 +839,32 @@ export class LinkedPassageFilter implements PassageFilter {
   }
 }
 
+function preferQueryCoverage(
+  query: string,
+  texts: readonly string[],
+  picked: number[],
+  remaining: readonly number[],
+): void {
+  const queryTerms = new Set(terms(query));
+  if (queryTerms.size === 0 || picked.length < 2) return;
+
+  const tail = picked[picked.length - 1];
+  const tailLength = codePointLength(texts[tail]);
+  const inHead = new Set(picked.slice(0, -1).flatMap((index) => terms(texts[index])));
+  const required = new Set(terms(texts[tail]).filter((term) =>
+    queryTerms.has(term) && !inHead.has(term)
+  ));
+  const replacement = remaining.find((index) => {
+    if (codePointLength(texts[index]) > tailLength) return false;
+    const candidate = new Set(terms(texts[index]));
+    return [...required].every((term) => candidate.has(term)) &&
+      [...candidate].some((term) =>
+        queryTerms.has(term) && !inHead.has(term) && !required.has(term)
+      );
+  });
+  if (replacement !== undefined) picked[picked.length - 1] = replacement;
+}
+
 export interface CrossEncoderPassageOptions {
   maxPairs?: number;
   maxPassages?: number;
@@ -850,6 +876,7 @@ export interface CrossEncoderPassageOptions {
   expandBeforeChars?: number;
   expandAfterChars?: number;
   expandMinUnitChars?: number;
+  improveQueryCoverage?: boolean;
 }
 
 export class CrossEncoderPassageFilter implements PassageFilter {
@@ -864,6 +891,7 @@ export class CrossEncoderPassageFilter implements PassageFilter {
   readonly expandBeforeChars: number;
   readonly expandAfterChars: number;
   readonly expandMinUnitChars: number;
+  readonly improveQueryCoverage: boolean;
 
   constructor(
     options: CrossEncoderPassageOptions,
@@ -883,6 +911,10 @@ export class CrossEncoderPassageFilter implements PassageFilter {
     this.expandBeforeChars = options.expandBeforeChars ?? 0;
     this.expandAfterChars = options.expandAfterChars ?? 0;
     this.expandMinUnitChars = options.expandMinUnitChars ?? 0;
+    this.improveQueryCoverage = options.improveQueryCoverage ?? false;
+    if (typeof this.improveQueryCoverage !== "boolean") {
+      throw new TypeError("Expected a boolean query coverage option");
+    }
   }
 
   async select(
@@ -968,11 +1000,11 @@ export class CrossEncoderPassageFilter implements PassageFilter {
       return null;
     }
 
-    const picked = scores
+    const ranked = scores
       .map((s, i) => ({ s, i }))
       .sort((a, b) => b.s - a.s)
-      .slice(0, this.maxPassages)
       .map((x) => x.i);
+    const picked = ranked.slice(0, this.maxPassages);
     if (
       this.maxCutoffScore !== undefined &&
       scores[picked[picked.length - 1]] > this.maxCutoffScore
@@ -980,6 +1012,9 @@ export class CrossEncoderPassageFilter implements PassageFilter {
       return null;
     }
 
+    if (this.improveQueryCoverage) {
+      preferQueryCoverage(query, texts, picked, ranked.slice(this.maxPassages));
+    }
     const sortedUnitLens = units
       .map((u) => u.chunk.text.length)
       .sort((a, b) => a - b);

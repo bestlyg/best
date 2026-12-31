@@ -334,6 +334,31 @@ test("source projection can discount late lineage using its global rank", async 
   assert.equal(selected[1], derived);
 });
 
+test("passage coverage can replace only the last chosen passage without dropping query terms", async () => {
+  const texts = ["valve log", "pressure readout", "sensor", "sensor pressure long", "sensor pressure"];
+  const space = new SpaceRef("t", "coverage");
+  const entries = new Map(texts.map((text, index) => [
+    String(index), {
+      ref: new SourceRef(space, "inline", String(index), "1"),
+      chunks: [{ startChar: 0, endChar: text.length, text }],
+    },
+  ]));
+  const calls = [];
+  const scorer = { async score(query, texts) {
+    calls.push([query, texts]);
+    return [.95, .85, .75, .65, .55];
+  } };
+  const baseline = new CrossEncoderPassageFilter({ maxPassages: 2 }, scorer);
+  const coverage = new CrossEncoderPassageFilter({ maxPassages: 2, improveQueryCoverage: true }, scorer);
+  const query = "valve pressure sensor";
+  assert.deepEqual([...(await baseline.select(query, entries)).keys()], ["0", "1"]);
+  assert.deepEqual([...(await coverage.select(query, entries)).keys()], ["0", "4"]);
+  assert.deepEqual(calls, [[query, texts], [query, texts]]);
+  assert.deepEqual([...(await coverage.select("valve pressure", entries)).keys()], ["0", "1"]);
+  const winner = new CrossEncoderPassageFilter({ maxPassages: 1, improveQueryCoverage: true }, scorer);
+  assert.deepEqual([...(await winner.select(query, entries)).keys()], ["0"]);
+});
+
 test("query-window cross-encoder scores late matches and returns the original evidence", async (t) => {
   const space = new SpaceRef("tenant", "archive");
   const texts = [
