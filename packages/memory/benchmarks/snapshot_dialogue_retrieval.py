@@ -15,7 +15,7 @@ from answer_dialogue_memos import (
 from configured_candidate import CONFIGURED
 from local_evaluation import write_json
 from product_baseline import fingerprint
-from qdrant_readiness import STORAGE_AUDIT
+from qdrant_readiness import STORAGE_AUDITS
 from replay_omni_contexts import closed_history_rows
 
 
@@ -41,7 +41,7 @@ def snapshot_retrieval(candidate, retrieval, output, *, history_offset, count):
             or native["generation_gate_sha256"] != frozen["generation_gate"]
             or native != prefetch_protocol(native) or native["formal"] is not False
             or record.get("memos_recall_input") != MEMOS_RECALL_INPUT
-            or worker.get("storage_audit") != STORAGE_AUDIT):
+            or worker.get("storage_audit") not in STORAGE_AUDITS):
         raise ValueError("MemOS prefetch differs from the frozen candidate protocol")
     validate_worker(worker, native)
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from asyncio import gather
 from asyncio import sleep as async_sleep
 from contextlib import nullcontext
 import getpass
@@ -23,7 +24,7 @@ from auxiliary_models import AUXILIARY_RETRY_POLICY, AuxiliaryModels, DEFAULT_PA
 from benchmark_env import execution_environment
 from generation_gate import GenerationGate
 from generation_transport import GENERATION_TRANSPORT, MODEL_ATTEMPTS, retryable_generation
-from qdrant_readiness import STORAGE_AUDIT, collection_snapshot
+from qdrant_readiness import GRAPH_STORAGE_AUDIT, collection_snapshot, neo4j_snapshot
 
 
 def memos_runtime(package: ModuleType) -> dict[str, str]:
@@ -303,7 +304,7 @@ def main():
                 "timeout_seconds": 180, "audit_file": audit.name, "environment": execution_environment(),
                 "memos_runtime": runtime, "generation_transport": GENERATION_TRANSPORT,
                 "auxiliary_audit_file": auxiliary_audit.name,
-                "storage_audit": STORAGE_AUDIT,
+                "storage_audit": GRAPH_STORAGE_AUDIT,
                 **({"auxiliary_transport": AUXILIARY_RETRY_POLICY} if args.auxiliary_transport_retry else {}),
                 **({"generation_gate": gate.identity} if gate else {}),
                 **({"qdrant_timeout_seconds": args.qdrant_timeout} if args.qdrant_timeout else {}),
@@ -311,7 +312,9 @@ def main():
 
         @app.get("/benchmark-storage")
         async def benchmark_storage():
-            return await collection_snapshot(args.qdrant_port)
+            vector, graph = await gather(collection_snapshot(args.qdrant_port),
+                                         neo4j_snapshot(args.neo4j_port, password))
+            return {**vector, "neo4j": graph}
 
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 

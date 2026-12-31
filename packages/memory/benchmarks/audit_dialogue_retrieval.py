@@ -16,7 +16,7 @@ from configured_candidate import CONFIGURED
 from generation_gate import GenerationGate
 from local_evaluation import write_json
 from omni_dialogue import load_omni
-from qdrant_readiness import STORAGE_AUDIT
+from qdrant_readiness import STORAGE_AUDITS
 
 
 async def audit(args):
@@ -32,7 +32,7 @@ async def audit(args):
     if (reused or args.source_snapshot) and not prefetched:
         raise ValueError("Reusing prefetch or freezing a candidate snapshot requires a prefetched retrieval receipt")
     if prefetched:
-        if (record["worker"].get("storage_audit") != STORAGE_AUDIT
+        if (record["worker"].get("storage_audit") not in STORAGE_AUDITS
                 or record.get("memos_recall_input") != MEMOS_RECALL_INPUT):
             raise ValueError("Prefetch replay requires native query and storage receipts")
         args.prefetched_retrieval = args.retrieval

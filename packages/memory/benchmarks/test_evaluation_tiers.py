@@ -565,6 +565,66 @@ class PersonaMemOSReceiptTests(unittest.IsolatedAsyncioTestCase):
 
 
 class NativeMemOSDialogueTests(unittest.TestCase):
+    def test_graph_readiness_blocks_formation_or_recall_and_preserves_legacy_receipts(self):
+        from datetime import UTC, datetime
+        from unittest.mock import patch
+
+        import httpx
+        import answer_dialogue_memos as native
+        from qdrant_readiness import GRAPH_STORAGE_AUDIT, STORAGE_AUDIT, storage_verified
+
+        empty = {"collections": [], "neo4j": {"ready": True}}
+        healthy = {"collections": [{"status": "green", "optimizer_ok": True}], "neo4j": {"ready": True}}
+        unavailable = {"ready": False, "error": "ServiceUnavailable"}
+        contract = {"storage_audit": GRAPH_STORAGE_AUDIT, "audit_file": "worker.jsonl",
+                    "auxiliary_audit_file": "worker.auxiliary.jsonl"}
+        for storage, expected_posts, failure in (
+            ([{**empty, "neo4j": unavailable}], [], "formation"),
+            ([empty, healthy, {**healthy, "neo4j": unavailable}], ["/product/add"], "recall"),
+        ):
+            with self.subTest(failure=failure), TemporaryDirectory() as directory:
+                root = Path(directory)
+                audit = root / contract["audit_file"]
+                audit.touch()
+                (root / contract["auxiliary_audit_file"]).touch()
+                args = Namespace(worker="http://127.0.0.1:8000", worker_audit=audit, output=root)
+                histories = {"case": [("session", "ref", datetime(2026, 1, 1, tzinfo=UTC), "user", "history")]}
+                prepared = {("case", "0"): (("0", "question"), "Advanced context")}
+                states = iter(storage)
+                posts = []
+                client = httpx.AsyncClient
+
+                def worker(request, states=states, posts=posts):
+                    if request.url.path == "/benchmark-contract":
+                        return httpx.Response(200, json=contract)
+                    if request.url.path == "/benchmark-storage":
+                        return httpx.Response(200, json=next(states))
+                    posts.append(request.url.path)
+                    return httpx.Response(200, json={"code": 200, "message": "Memory added successfully", "data": {}})
+
+                with (
+                    patch.object(native.httpx, "AsyncClient", side_effect=lambda client=client, **options: client(
+                        **options, transport=httpx.MockTransport(worker))),
+                    patch.object(native, "validate_worker"),
+                    patch.object(native, "audit_tail", return_value=[]),
+                ):
+                    result = asyncio.run(native.retrieve(args, histories, prepared, {"limit": 2, "budget": 120}))
+
+                self.assertEqual(posts, expected_posts)
+                self.assertEqual(result["rows"][0]["error"], failure + ":Neo4jNotReady")
+                failed_stage = (result["histories"]["case"]["storage_audit"]["before_formation"]
+                                if failure == "formation" else result["rows"][0]["storage_audit"]["before_recall"])
+                self.assertEqual(failed_stage["neo4j"], unavailable)
+
+        formation = {"storage_audit": {"before_formation": empty, "after_formation": healthy}}
+        recall = {"storage_audit": {"after_recall": healthy}}
+        self.assertTrue(storage_verified(STORAGE_AUDIT, formation, recall))
+        self.assertFalse(storage_verified(GRAPH_STORAGE_AUDIT, formation, recall))
+        recall["storage_audit"]["before_recall"] = healthy
+        self.assertTrue(storage_verified(GRAPH_STORAGE_AUDIT, formation, recall))
+        recall["storage_audit"]["after_recall"] = {**healthy, "neo4j": unavailable}
+        self.assertFalse(storage_verified(GRAPH_STORAGE_AUDIT, formation, recall))
+
     def test_native_dialogue_recall_binds_the_query_sent_to_memos(self):
         from datetime import UTC, datetime
         from hashlib import sha256

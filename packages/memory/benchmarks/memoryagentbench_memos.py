@@ -8,7 +8,7 @@ from hashlib import sha256
 from auxiliary_models import DEFAULT_PATH, AuxiliaryModels
 from omni_dialogue import digest
 from product_baseline import fingerprint
-from qdrant_readiness import STORAGE_AUDIT
+from qdrant_readiness import STORAGE_AUDITS
 
 READER_OVERHEAD = len("Memory 1:\n\n") + 1
 REFERENCE_VERSION = "official-chunks-native-memos-v1"
@@ -61,8 +61,8 @@ def read_reference(path, contract, histories, queries, spec, *, expected_sha=Non
     record = json.loads(raw)
     if record.get("memos_recall_input") != MEMOS_RECALL_INPUT:
         raise ValueError("Native MemOS requires actual outgoing query receipts")
-    if record["worker"].get("storage_audit") != STORAGE_AUDIT:
-        raise ValueError("Native MemOS requires Qdrant storage receipts")
+    if record["worker"].get("storage_audit") not in STORAGE_AUDITS:
+        raise ValueError("Native MemOS requires native storage receipts")
     saved_contract = record["protocol"]
     if saved_contract != contract:
         differences = [key for key in sorted(contract) if key not in saved_contract or saved_contract[key] != contract[key]]

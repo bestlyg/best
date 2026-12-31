@@ -37,7 +37,7 @@ from paired_round_report import paired
 from product_compare import MemOSMemory
 from product_report import timings
 from project_sota import persona_environment, verdict
-from qdrant_readiness import STORAGE_AUDIT, record_storage, storage_verified
+from qdrant_readiness import GRAPH_STORAGE_AUDIT, STORAGE_AUDITS, record_storage, storage_verified
 
 
 GATEWAY_AUDIT = "same-request-transport-retry-v1"
@@ -153,7 +153,7 @@ async def run_pair(args, native, task, *, advanced_first=True, gate=None, reuse_
         auxiliary_transport = contract.get("auxiliary_transport")
         if (contract["model"] != args.model or contract["endpoint_sha256"] != endpoint_sha
                 or contract.get("generation_transport") != GENERATION_TRANSPORT
-                or contract.get("storage_audit") != STORAGE_AUDIT
+                or contract.get("storage_audit") not in STORAGE_AUDITS
                 or contract["auxiliary_config_sha256"] != omni.digest(args.auxiliary_config)
                 or auxiliary_transport not in (None, AUXILIARY_RETRY_POLICY)
                 or contract.get("generation_gate") != (gate.identity if gate else None)
@@ -335,8 +335,8 @@ async def verify_pair(args, native, task, *, reuse_advanced_from=None):
             "receipt_sha256": omni.digest(reuse_advanced_from)
         }:
             raise ValueError("Archived Persona repair requires the bound original Advanced receipt")
-        if protocol["memos"].get("storage_audit") != STORAGE_AUDIT:
-            raise ValueError("Archived Persona repair requires the Qdrant storage audit")
+        if protocol["memos"].get("storage_audit") not in STORAGE_AUDITS:
+            raise ValueError("Archived Persona repair requires a native storage audit")
         source = await verify_pair(SimpleNamespace(output=reuse_advanced_from), native, task)
         if (protocol["evaluation"] != source["protocol"]["evaluation"]
                 or (candidate, doc["candidate_assembly"], doc["auxiliary_audit"][configured.CONFIGURED],
@@ -383,17 +383,17 @@ async def competitor_history(args, worker, gateway, protocol, tasks, *, checkpoi
 
     memos = MemOSMemory(worker, "fast", args.limit, args.budget)
     visible = persona.history(tasks[0][1])
-    audit_storage = protocol["memos"].get("storage_audit") == STORAGE_AUDIT
+    storage_policy = protocol["memos"].get("storage_audit")
     formation = {}
     recoverable = (httpx.HTTPError, APIError, RuntimeError, EmptyCompletionError)
     try:
-        if audit_storage:
-            await record_storage(worker, formation, "before_formation")
+        if storage_policy in STORAGE_AUDITS:
+            await record_storage(worker, formation, "before_formation", policy=storage_policy)
         start = perf_counter()
         await memos.ingest([(ref, role, at, text) for _, ref, at, role, text in visible], 0)
         formation["formation_ms"] = (perf_counter() - start) * 1000
-        if audit_storage:
-            await record_storage(worker, formation, "after_formation", populated=True)
+        if storage_policy in STORAGE_AUDITS:
+            await record_storage(worker, formation, "after_formation", populated=True, policy=storage_policy)
     except recoverable as error:
         formation.update(error=type(error).__name__, error_stage="formation")
     formed = (formation, *worker_receipts())
@@ -406,11 +406,13 @@ async def competitor_history(args, worker, gateway, protocol, tasks, *, checkpoi
         answer_offset = len(gateway.audit)
         if "error" not in arm:
             try:
+                if storage_policy == GRAPH_STORAGE_AUDIT:
+                    await record_storage(worker, arm, "before_recall", populated=True, policy=storage_policy)
                 start = perf_counter()
                 context = await memos.search(query)
                 recalled = perf_counter()
-                if audit_storage:
-                    await record_storage(worker, arm, "after_recall", populated=True)
+                if storage_policy in STORAGE_AUDITS:
+                    await record_storage(worker, arm, "after_recall", populated=True, policy=storage_policy)
                 arm.update(context=context, context_sha256=sha256(context.encode()).hexdigest(),
                            context_chars=len(context), recall_ms=(recalled - start) * 1000)
                 stage = "answer"

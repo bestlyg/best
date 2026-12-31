@@ -27,7 +27,8 @@ from omni_persona_matched_memos import GATEWAY_AUDIT, audit_tail, verified_gatew
 from product_baseline import MODEL, fingerprint
 from project_sota import MEMOS, shared_environment, verdict
 from product_compare import MemOSMemory
-from qdrant_readiness import STORAGE_AUDIT, record_storage, storage_verified
+from qdrant_readiness import GRAPH_STORAGE_AUDIT, STORAGE_AUDITS, record_storage, storage_verified
+from qdrant_readiness import STORAGE_AUDIT as STORAGE_AUDIT  # noqa: PLC0414 (frozen orchestration imports)
 from replay_omni_contexts import (
     closed_history_rows, replay_rows, supports_closed_history_replay, verified_candidate_dialogue_context,
     verify_shared_models,
@@ -221,8 +222,9 @@ async def retrieve(args, histories, prepared, protocol):
                                  event_hooks={"request": [capture_search]}) as worker:
         contract = (await worker.get("/benchmark-contract")).raise_for_status().json()
         validate_worker(contract, protocol)
-        if contract.get("storage_audit") != STORAGE_AUDIT:
-            raise ValueError("MemOS worker must expose the Qdrant storage audit")
+        storage_policy = contract.get("storage_audit")
+        if storage_policy not in STORAGE_AUDITS:
+            raise ValueError("MemOS worker must expose a native storage audit")
         if (contract["audit_file"], contract["auxiliary_audit_file"]) != (logs.name, aux.name):
             raise ValueError("MemOS audit paths differ from the worker contract")
         if logs.stat().st_size or aux.stat().st_size:
@@ -244,11 +246,11 @@ async def retrieve(args, histories, prepared, protocol):
                 elapsed = None
                 generation_start, auxiliary_start = len(logs.read_bytes().splitlines()), len(aux.read_bytes().splitlines())
                 try:
-                    await record_storage(worker, formation, "before_formation")
+                    await record_storage(worker, formation, "before_formation", policy=storage_policy)
                     started = perf_counter()
                     await memory.ingest(messages, 0)
                     elapsed = (perf_counter() - started) * 1000
-                    await record_storage(worker, formation, "after_formation", populated=True)
+                    await record_storage(worker, formation, "after_formation", populated=True, policy=storage_policy)
                 except (httpx.HTTPError, RuntimeError, ValueError) as error:
                     formation["error"] = type(error).__name__
                 if elapsed is not None:
@@ -264,12 +266,14 @@ async def retrieve(args, histories, prepared, protocol):
                 row["error"] = "formation:" + formation["error"]
             else:
                 generation_start, auxiliary_start = len(logs.read_bytes().splitlines()), len(aux.read_bytes().splitlines())
-                started = perf_counter()
                 search_inputs.clear()
                 try:
+                    if storage_policy == GRAPH_STORAGE_AUDIT:
+                        await record_storage(worker, row, "before_recall", populated=True, policy=storage_policy)
+                    started = perf_counter()
                     context = await memories[case].search(query)
                     row["recall_ms"] = (perf_counter() - started) * 1000
-                    await record_storage(worker, row, "after_recall", populated=True)
+                    await record_storage(worker, row, "after_recall", populated=True, policy=storage_policy)
                 except (httpx.HTTPError, RuntimeError, ValueError) as error:
                     row["error"] = "recall:" + type(error).__name__
                 else:
@@ -346,7 +350,7 @@ def archived_competitor(path, protocol, prepared, histories, spec):
     if (proof["receipt_sha256"] != sha256(answers).hexdigest()
             or prior["protocol"]["memos_receipt_sha256"] != sha256(raw).hexdigest()
             or prior["protocol"]["endpoint_sha256"] != protocol["expected_endpoint_sha256"]
-            or not proof["valid"] or proof["formal"] or record["worker"].get("storage_audit") != STORAGE_AUDIT):
+            or not proof["valid"] or proof["formal"] or record["worker"].get("storage_audit") not in STORAGE_AUDITS):
         raise ValueError("Unverified competitor archive")
     # 复核写入、检索时用的协议。并行度仅用于已冻结上下文的重答。
     original = record["protocol"]
@@ -448,8 +452,8 @@ def read_prefetch(path, protocol, prepared, histories, spec, *, reuse=False, req
         if not reuse:
             raise ValueError("Legacy retrieval requires explicit prefetch reuse")
         record = legacy_prefetch_slice(record, prefetch_protocol(protocol), legacy_units, prepared)
-    if record["worker"].get("storage_audit") != STORAGE_AUDIT:
-        raise ValueError("Prefetched MemOS retrieval requires Qdrant storage receipts")
+    if record["worker"].get("storage_audit") not in STORAGE_AUDITS:
+        raise ValueError("Prefetched MemOS retrieval requires native storage receipts")
     plan, excluded = comparison_plan(record, record["protocol"], prepared, histories, spec, arm_order_units=legacy_units)
     return raw, plan, excluded, record["worker"].get("environment", {}).get("host")
 
@@ -467,7 +471,7 @@ async def missing_answer_plan(root, protocol, prepared, histories, spec, officia
     if (source["memos_receipt_sha256"] != signature[recall_path.name]
             or proof["receipt_sha256"] != signature[answer_path.name]
             or prior["protocol"]["endpoint_sha256"] != protocol["expected_endpoint_sha256"]
-            or recall["worker"].get("storage_audit") not in (None, STORAGE_AUDIT)
+            or recall["worker"].get("storage_audit") not in (None, *STORAGE_AUDITS)
             or "memos_reuse" in source or "advanced_answer_reuse" in source):
         raise ValueError("Incomplete-answer rerun requires verified original retrieval and fresh native answers")
     execution = {"driver_sha256", "generation_gate_sha256", "concurrency"}
