@@ -851,6 +851,7 @@ class CrossEncoderPassageConfig:
     expand_before_chars: int = 0
     expand_after_chars: int = 0
     expand_min_unit_chars: int = 0
+    improve_query_coverage: bool = False
 
     def __post_init__(self):
         if (type(self.max_pairs) is not int or type(self.max_passages) is not int
@@ -858,6 +859,8 @@ class CrossEncoderPassageConfig:
             raise ValueError("Expected a positive passage limit within the scoring capacity")
         if type(self.overflow_prefilter) is not bool:
             raise ValueError("Expected a boolean overflow prefilter option")
+        if type(self.improve_query_coverage) is not bool:
+            raise ValueError("Expected a boolean query coverage option")
         if self.timeout_seconds is not None and (
             type(self.timeout_seconds) not in (int, float)
             or not isfinite(self.timeout_seconds)
@@ -970,6 +973,21 @@ class CrossEncoderPassageFilter(PassageFilter):
         picked = nlargest(self.config.max_passages, range(len(units)), key=scores.__getitem__)
         if self.config.max_cutoff_score is not None and scores[picked[-1]] > self.config.max_cutoff_score:
             return None
+        if self.config.improve_query_coverage and len(picked) > 1:
+            query_terms = set(terms(query))
+            if query_terms:
+                tail = picked[-1]
+                in_head = {term for i in picked[:-1] for term in terms(texts[i])}
+                required = (query_terms - in_head).intersection(terms(texts[tail]))
+                uncovered = query_terms - in_head - required
+                remaining = sorted(set(range(len(units))) - set(picked), key=lambda i: (-scores[i], i))
+                for index in remaining:
+                    if len(texts[index]) > len(texts[tail]):
+                        continue
+                    candidate = set(terms(texts[index]))
+                    if required <= candidate and candidate & uncovered:
+                        picked[-1] = index
+                        break
         chosen: dict[Ref, list[TextSpan]] = defaultdict(list)
         before = self.config.expand_before_chars
         after = self.config.expand_after_chars
