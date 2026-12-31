@@ -1290,6 +1290,8 @@ Cachly 原生检索继续按冻结题序执行第 **13–20** 题。逐项核对
 
 第 **13** 题 **1/1** 对共同有效，TypeScript `1437923` 和同环境原生 Cachly 均为 **1/1**。保留原第 **13–20** 题分配的先行顺序，核验并复用原生 MemOS OSS 批次同题候选作答与判分。Cachly 单独作答，独立复判覆盖两份作答交换。累计前 **13/120** 题均已完成配对，候选 **11/13（84.62%）**，Cachly **12/13（92.31%）**，差 **−7.69** 个百分点（0 胜、12 平、1 负）。`ts-cachly-terminal-prefix13-18.bT43P84W/scoring/verified.json` 和同批 `independent.log` 逐字相同，SHA-256 为 `8270f03d783afd12a1651ae9fd76561e9c3696b0e617da07052a4533c0d780e1`。
 
+第 **19、20** 题的两个独立 Cachly 容器已分别完成冻结原生检索，检索和删除收件均通过复核，生成调用 **0**。目录 `ts-cachly-native-isolated-19-20.jiGmCkpN` 的 `verified.json` SHA-256 为 `de9fb5d603414a88a69a39ee7c5c054b2a2e49e2c1d8b6ac3d06ee26332b9d61`。两题的独立回执分别为 `22d4b4f4208fcffb83215349076c71e302ce58ddb220a30472856fc392073d14` 和 `2019742a72bac9ab5d88894f8e893c71910179ebed4e92ce9ad0e7e40e27aeb9`。第 **13–20** 题现有 **8/8** 份原生检索完成核验。同题 TypeScript `1437923` 的第 **14–20** 题均在召回阶段失败，候选索引恢复队列在等待原辅助服务，因此已判分的配对仍到第 **13** 题。
+
 ### AI-Memory-Book 原生检索配对
 
 第 **13** 题的 AI-Memory-Book 原生配对已独立复判，沿用第 **13–20** 题冻结分配的先行顺序。TypeScript `1437923` 与同批原生 AI-Memory-Book 均答对，**1/1** 对有效。候选复用同题 MemOS OSS 批次的作答与判分。累计前 **13/120** 题 **13/13** 对共同有效，TypeScript 与 AI-Memory-Book 均为 **11/13（84.62%）**。目录 `ts-longmemeval-aimemorybook-native-pair-13.G516WxUp` 的 `scoring/verified.json` SHA-256 为 `6221a710fad7cdfff8592da345ed3b798745d00a8f96818565e0904f29302ff8`。
