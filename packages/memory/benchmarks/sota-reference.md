@@ -1354,6 +1354,20 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 扩展检索 `ts-locomo-aimemorybook-first-history-retrieval-v2.3Jj7WevY/verified.json` SHA-256 为 `6e23f755fec23d8b698f0c06e3ba1bf361d250e4f3f3be91c1bd7bed960f7365`，同目录 `plan.json` 为 `3dc7ec0a52f26b46a251022e498c0fd7550169bb5c7d2f143f0115b4e1478fbb`。原生配对预检逐题重建 **152** 份 TypeScript `1437923` 候选交付并核验原生作答和裁判收件。先导 **5** 题两侧沿用原收件，其余 **147** 题沿用 MemOS OSS 同题批次的候选收件，其中的无效候选也保留。只有 AI-Memory-Book 侧的新题发起原生作答和裁判请求。预检生成调用 **0**，共享准入与原生提示已核对。进程 `ts-locomo-aimemorybook-first-history-native.7tTrhmAt` 已写入先导五对并进入原生评分，`scoring/plan.json` SHA-256 为 `ded40d69b2561fb9f3c7f4e8479e0098ed9872d4171a3760aed21d5e5ee3881e`，`scoring/contexts.json` 为 `f79039dd47cf5b87f170b43f191f71e7fb472c79918e6522512743f7a2b085de`。全历史已完成独立复判，**152/152** 道已核对，**143** 对共同有效、**9** 道无效。TypeScript **132/143（92.31%）**、原生 AI-Memory-Book **133/143（93.01%）**，差 **−0.70** 个百分点（2 胜、138 平、3 负）。`scoring/verified.json` SHA-256 为 `3e46b7c179edebb2b976ce35d7c83597d618480b9606f8b69121160a3eabbb46`。
 
+#### 第二份 LoCoMo 完整开发历史
+
+按同一冻结公开开发题序运行原生 AI-Memory-Book 的第二份完整历史 `conv-43`。与首份历史使用相同发布代码、共享对话检索模式、**45,000 字节**历史上限和关闭 reader 的配置。从独立空库写入 **29** 个会话、**680** 条发言，其中 **164** 条带图像说明。**178/178** 份检索逐题核对了原始发言、日期及顺序，隔离和删除检查通过，P50 **248.48 毫秒**。预检逐题复核同一冻结候选 TypeScript `1437923` 的 **178** 份原生作答及裁判收件，评分仅新增 AI-Memory-Book 侧作答和判分。第一次派发缺少旧发布清单中两个脚本路径，在检索前退出。补齐路径后保留同一份发布清单。目录 `ts-locomo-aimemorybook-second-v2.ogO2aUVR` 的原生检索 `verified.json` SHA-256 为 `695ae3bdae4830aa35072754ba1ce3d9d54f0759e8c0726e9c7e8f7c6c47af76`，`scoring/plan.json` 为 `ca9688bcac38c40e2510366091160c72e2e0c26a00074584a099296b78776c85`。预检新增模型调用 **0**。
+
+两份历史的 **330** 份入模正文都与冻结摘要一致。按完整发言和说话人核对标注来源，候选同时核对时间戳。两条标注无法映射至原发言，以下分母只含可映射的逐题标注。
+
+| 历史 | 检索题数 | TypeScript 完整原话 | 原生 AI-Memory-Book 完整原话 | 候选触及 160 条上限 | 候选入模字符中位数 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `conv-26` | 152 | 177/201 | 195/201 | 152/152 | 31,773 |
+| `conv-43` | 178 | 239/277 | 269/277 | 178/178 | 32,172.5 |
+| 合计 | 330 | 416/478 | 464/478 | 330/330 | |
+
+原生对照独有的 **53** 条完整原话均未进入候选交付记录，无候选同源摘录或派生记忆交付。由于原归档缺少落选前的排序，这些差异无法单独归因到交付上限。首份历史的 **3** 道候选独负题中，候选在 **2** 道已经交付全部标注原话。覆盖核对用于比较检索与作答阶段，未读取参考答案，未调用模型。跨历史回执 `ts-locomo-two-history-native-evidence.BEXu1kue/verified.json` SHA-256 为 `0aa8a9c402c811395be2df6973faabd60b7e50e373cf99ffc55f530a39702b90`。首份历史按同批判分拆解的 `ts-locomo-book-original-turn-overlap.50xhW47W/verified.json` 为 `a9df1481ecf5fc782c6fdcc614d8b850d334dc68371803e235c22333d0beeaca`。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
