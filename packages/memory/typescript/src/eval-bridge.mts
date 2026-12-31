@@ -31,8 +31,10 @@ import {
   type PluginBinding,
   type PluginConfig,
   type Ref,
+  type RecallTrace,
   type Source,
 } from "./index.mjs";
+import { captureRecallEvidence } from "./recall-diagnostics.mjs";
 
 type RpcRequest = {
   id: number;
@@ -503,6 +505,15 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
       typeof params.separator_overhead === "number"
         ? params.separator_overhead
         : 0;
+    const trace: RecallTrace | undefined = params.trace === true
+      ? { stages: [], ...(params.trace_composition === true ? { composition: [] } : {}) }
+      : undefined;
+    const archive = trace && params.archive_evidence_stages === true;
+    // Pre-delivery membership is only exportable from an unrestricted, stable archive snapshot.
+    const captureDetails = trace && archive && engine.store.restrictionRecords(scope).next().done
+      ? trace : undefined;
+    const startSequences = captureDetails ? scope.readSpaces.map((space) => engine.store.seq(space)) : [];
+    const stages = captureDetails ? captureRecallEvidence(captureDetails) : undefined;
     const started = performance.now();
     const evidence = await engine.recall(scope, query, budget, {
       limit,
@@ -510,6 +521,7 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
       at,
       historical,
       attributes,
+      trace,
       spanOffsets: "codePoint",
       ...(overheadBytes > 0 || separatorOverhead > 0
         ? {
@@ -519,9 +531,38 @@ async function handleRequest(req: RpcRequest): Promise<unknown> {
         : {}),
     });
     const elapsedMs = performance.now() - started;
+    const safeSnapshot = stages && !trace?.hasRequestOnlyCandidates &&
+      scope.readSpaces.every((space, index) => startSequences[index] === engine.store.seq(space));
+    const evidenceStages = safeSnapshot ? stages.map(({ name, items }) => ({
+      name,
+      items: items.flatMap((item, index) => {
+        if (!scope.permits(item.ref, allowedRefs) || !engine.store.active(item.ref, historical) ||
+            !engine.sources.allowsModel(item.sources) ||
+            item.sources.some((ref) => engine.sources.get(ref.connectionId).policy.recheckAccessOnUse)) return [];
+        return [{
+          rank: index + 1,
+          ref: fromRef(item.ref),
+          score: Number.isFinite(item.score) ? item.score : null,
+          layer: item.layer ?? null,
+          text_utf16_units: item.text.length,
+          span_count: item.spans?.length ?? 0,
+        }];
+      }),
+    })) : undefined;
     return {
       evidence: evidence.map(fromEvidence),
       timings_ms: { total: [elapsedMs] },
+      ...(trace && {
+        trace: {
+          stages: trace.stages,
+          channels: trace.channels,
+          has_request_only_candidates: trace.hasRequestOnlyCandidates === true,
+          composition: trace.composition?.map(({ selectionPass, inputRank, ...decision }) => ({
+            ...decision, selection_pass: selectionPass, input_rank: inputRank,
+          })),
+          ...(archive && { evidence_stages: evidenceStages }),
+        },
+      }),
     };
   }
 

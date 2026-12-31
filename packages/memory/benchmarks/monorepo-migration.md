@@ -1508,7 +1508,7 @@ InfBench 第 **24–30** 题的隔离原生检索及配对已结算。逐一核�
 
 第二次隔离批覆盖冻结位置 **28、31–36**，逐题核对检索、输入预检和隔离快照。第 **28** 题通过预检及原生作答独立复判，**1/1** 对有效。TypeScript `274ff2e` F1 **45.00%**，同批原生 MemOS OSS **47.83%**，差 **−2.83** 个百分点（0 胜、0 平、1 负）。第 **31–36** 题的原生模型收件均未通过核验，排除 **6** 对。本次恢复批 **1/7** 对共同有效，按自身分母单列。目录 `ts-infbench-native-recovery-28-36.gR2KGUAq/pairing` 的 `verified.json` SHA-256 为 `9d7c2466ef9f43e5b1e4097cec42d2acab96e43a99a505855c5b6c3b763a8831`，第 **28** 题 `question-028/independent-native.json` 为 `56bb85885bb8777a73e696d5b5a9d24a01c42bae27d4f066effec273cf049cf2`。
 
-第 **37** 题的独立原生补跑已退出。MemOS OSS 从空库写入 **19** 条来源，召回只有一份未验证的嵌入收件，错误为 `APIConnectionError`，未调用作答模型。补跑 **0/1** 对共同有效，排除原因 `unverified_model_receipt`。检索和排除回执 `ts-infbench-native-recovery-37.Ur4b6PuO/verified.json` SHA-256 为 `5b8d18e2c0d50e0587cf8dc2983f0a3b9fa292c5effac42c225ebae8939a6673`。
+第 **37** 题的独立原生补跑已退出。MemOS OSS 从空库写入 **19** 条来源，召回只有一份未验证的嵌入收件，错误为 `APIConnectionError`，未调用作答模型。补跑 **0/1** 对共同有效，排除原因 `unverified_model_receipt`。检索和排除回执 `ts-infbench-native-recovery-37.Ur4b6PuO/verified.json` SHA-256 为 `5b8d18e2c0d50e0587cf8dc2983f0a3b9fa292c5effac42c225ebae8939a6673`。 配对独立复核同样判定第 **37** 题在原生检索阶段排除，复核 `pairing/verified.json` SHA-256 为 `5eb70dc41a9566d7e4b3b737a425257edce1f5dddb2035efa2daa848cbf0c9b0`。
 
 #### 原生 MemOS 的 Neo4j 就绪检查
 
@@ -2741,6 +2741,14 @@ TypeScript `c6a8fca` 在移动单条技能前按新位置试算预算，只在�
 隔离回移植 `d37f81f` 完成 **20/20** 局原生配对，前 **17** 局原始记录和协议逐项一致。**20/20** 对共同有效，TypeScript **14/20（70.00%）**，同批原生 SkillNudge + streamICL **15/20（75.00%）**（**−5.00** 个百分点，0 胜、19 平、1 负）。独立复判验证 **260** 条候选工具执行收件。`ts-alfworld-action-skill-admission.zWxCE5eM/independent-native.json` 的 SHA-256 为 `f99b7cbae65d20b5870bebbb02143d4e40ef2cc8b7253632493ff7fff20821be`，同目录 `run/alfworld.json` 为 `2e4aff9e1ab356ab8be1ff7bc3c176f31a8def7d54aa39fbbad01607c5011321`。
 
 跨批按冻结题序对照 `fbac37e` 的 **20** 局，候选从 **12/20** 到 **14/20**（**+10.00** 个百分点，2 胜、18 平、0 负）。两次运行的原生对照均为 **15/20**，逐局成绩相同。首个请求摘要逐侧核对时，候选 **2/20** 局相同，原生对照 **5/20** 局相同，无法单独归因两局改善。离线核对 `ts-alfworld-skill-admission-final-comparison.kyqdrv7f/verified.json` 的 SHA-256 为 `842235c2d8fd26ebdc537866aaad6c44a3ec6054895c57d054340e9dc0d648a7`。
+
+#### TypeScript 召回阶段归档
+
+TypeScript 评估桥接层把实际召回的通道和阶段计数、组装判断写回逐题归档。开启本地评估归档时，同时记录通过授权回读、扩展、段落筛选、排序、进入组装、组装输出和最终交付等阶段的来源及派生记忆版本和名次。正文长度按 TypeScript 使用的 UTF-16 代码单元记录。组装判断只覆盖组装器实际处理的候选，达到条数上限后未遍历的后缀仍可通过阶段名单定位。
+
+评估归档中的阶段名单仅在存储快照稳定且没有使用限制时采集，受来源保留策略约束。请求里出现仅限本次使用的证据时，整次归档只保留匿名计数和耗时。SDK 的公开召回诊断仍只返回匿名统计与组装判断。桥接端到端回归覆盖开启诊断前后交付一致、授权收窄、撤回、候选在组装阶段落选，以及普通诊断不会请求阶段名单。回放读取旧归档时仍支持原有 Python 组装字段。
+
+两份冻结 LoCoMo 历史中原生 AI-Memory-Book 独有的 **53** 条完整原话尚未按阶段归因。后续使用原辅助服务与同一冻结状态回放，先核验入模正文和引用，再用阶段名单解释差异。[两份历史覆盖核查](sota-reference.md#第二份-locomo-完整开发历史)
 
 #### 提前核验 LongMemEval-S 的 TypeScript 归档与原生对照
 

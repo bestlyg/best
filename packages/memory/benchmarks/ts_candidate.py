@@ -14,7 +14,7 @@ import subprocess
 import threading
 from types import SimpleNamespace
 
-from best_memory import WaitFor
+from best_memory import RecallTrace, WaitFor
 from best_memory.models import (
     AccessContext,
     CommitReceipt,
@@ -29,6 +29,9 @@ from best_memory.models import (
     TextSpan,
 )
 from best_memory.ports import PairScorer
+from best_memory.recall_session import CompositionDecision
+
+from local_evaluation import ArchiveRecallTrace
 
 _BUILD_LOCK = threading.Lock()
 _BUILT_ROOTS: set[Path] = set()
@@ -431,6 +434,8 @@ class TsMemoryEngine:
             await self.recall_strategy.recall(
                 SimpleNamespace(request=SimpleNamespace(query=query))
             )
+        analytics = isinstance(trace, RecallTrace)
+        archive = isinstance(trace, ArchiveRecallTrace)
         raw = await self._rpc(
             "recall",
             {
@@ -448,6 +453,8 @@ class TsMemoryEngine:
                 **({"attributes": dict(attributes)} if attributes else {}),
                 "item_overhead": item_overhead,
                 "separator_overhead": separator_overhead,
+                **({"trace": True, "trace_composition": trace.composition is not None} if analytics else {}),
+                **({"archive_evidence_stages": True} if archive else {}),
             },
         )
         items = tuple(_deserialize_evidence(e) for e in raw["evidence"])
@@ -455,6 +462,16 @@ class TsMemoryEngine:
             timings = raw.get("timings_ms") or {}
             if hasattr(trace, "timings_ms") and isinstance(trace.timings_ms, dict):
                 trace.timings_ms.update(timings)
+        if analytics and (diagnostics := raw.get("trace")) is not None:
+            trace.stages.extend(tuple(row) for row in diagnostics["stages"])
+            trace.has_request_only_candidates |= diagnostics["has_request_only_candidates"]
+            if trace.composition is not None:
+                trace.composition.extend(CompositionDecision(**decision) for decision in diagnostics["composition"])
+            if archive and not trace.has_request_only_candidates:
+                trace.typescript = {
+                    "channels": diagnostics.get("channels", {}),
+                    "evidence_stages": diagnostics.get("evidence_stages"),
+                }
         return items
 
     async def sync_index(self, access: AccessContext, space: SpaceRef):

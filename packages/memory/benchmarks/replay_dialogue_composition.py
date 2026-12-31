@@ -181,6 +181,23 @@ def archived_misses(archive, space, uncovered):
     """定位原版未完整交付的原话，仅使用候选名次与实际记录的选择原因。"""
     if not uncovered:
         return []
+    stages = (archive.get("typescript") or {}).get("evidence_stages")
+    if stages is not None:
+        refs = {key: SourceRef(space, "inline", key, "1") for key in sorted(uncovered)}
+        by_ref = {ref: [] for ref in refs.values()}
+        for stage in stages:
+            for item in stage["items"]:
+                raw = item["ref"]
+                if "source_id" not in raw:
+                    continue
+                ref = SourceRef(SpaceRef(**raw["space"]), raw["connection_id"], raw["source_id"],
+                                raw["source_version"])
+                if ref in by_ref:
+                    by_ref[ref].append({
+                        "stage": stage["name"], "rank": item["rank"],
+                        "text_utf16_units": item["text_utf16_units"], "span_count": item["span_count"],
+                    })
+        return [{"reference": reference(ref), "stages": by_ref[ref]} for ref in refs.values()]
     candidates = archive.get("composition_candidates")
     if candidates is None:
         return [{"reference": reference(SourceRef(space, "inline", key, "1")), "candidates": None}

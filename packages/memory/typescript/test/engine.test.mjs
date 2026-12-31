@@ -246,6 +246,7 @@ test("concurrent writes serialize optimistic revisions, including a second SQLit
 test("non-retained source is reauthorized, never indexed or sent to the embedding model", async (t) => {
   let allow = true,
     reads = 0;
+  const embedded = [];
   const { engine } = await open(t, {
     connections: [
       {
@@ -262,6 +263,9 @@ test("non-retained source is reauthorized, never indexed or sent to the embeddin
     providers: [
       {
         providerId: "remote",
+        async query() {
+          return [{ ...event, ref: new SourceRef(space, "inline", "live-only", "1") }];
+        },
         async readMany(_, rows, scope) {
           assert.equal(scope.writeSpaces, undefined);
           reads++;
@@ -275,14 +279,24 @@ test("non-retained source is reauthorized, never indexed or sent to the embeddin
       },
     ],
     embedding: {
-      async embed() {
-        throw Error("unexpected model call");
+      async embed(texts) {
+        embedded.push(...texts);
+        return texts.map(() => [1, 0]);
       },
     },
   });
   await engine.observe(grant, space, [event], { waitFor: "indexed" });
   assert.equal(engine.store.get(event.ref).text, null);
   assert.equal((await engine.readEvidence(grant, event.ref)).requestOnly, true);
+  const trace = { stages: [] };
+  assert.deepEqual(await engine.recall(grant, c.query, 1, {
+    sourceQueries: [{ space, connectionId: "inline" }],
+    overhead: () => 2,
+    trace,
+  }), []);
+  assert.equal(trace.hasRequestOnlyCandidates, true);
+  assert.equal(new Map(trace.stages).get("visible"), 0);
+  assert.deepEqual(embedded, [c.query]);
   await assert.rejects(engine.publish(grant, revision), PermissionDenied);
   allow = false;
   assert.equal(await engine.readEvidence(grant, event.ref), undefined);

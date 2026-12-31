@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from argparse import Namespace
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 import sys
@@ -16,11 +17,13 @@ if str(MEMORY_ROOT / "benchmarks") not in sys.path:
     sys.path.insert(0, str(MEMORY_ROOT / "benchmarks"))
 
 import configured_candidate as candidate
-from best_memory import AccessContext, MemoryRef, Source, SourceRef, SpaceRef, WaitFor
+from best_memory import AccessContext, MemoryRef, RecallTrace, Source, SourceRef, SpaceRef, WaitFor
 from best_memory.plugins.experience.feedback import ExecutionFeedback
 from best_memory.ports import EmbeddingModel, PairScorer
 from formation_snapshot import formation_identity, freeze_sdk, restore_tree, snapshot_root, tree_digest
 from generation_gate import GenerationGate
+from local_evaluation import RecallArchive
+from replay_dialogue_composition import archived_misses
 from ts_candidate import TsBestMemoryApp
 
 
@@ -78,6 +81,53 @@ class _FakeModel:
 
 
 class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
+    async def test_archive_records_actual_typescript_recall_stages(self) -> None:
+        space = SpaceRef("evaluation", "trace")
+        access = AccessContext("evaluation", "trace", {space}, {space})
+        sources = [
+            Source(SourceRef(space, "inline", f"turn-{i}", "1"), {"session": "planning", "ordinal": i},
+                   "user", None, f"Aurora release checklist for milestone {i}.")
+            for i in range(3)
+        ]
+        refs = frozenset(item.ref for item in sources[:2])
+        async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent) as app:
+            await app.engine.observe(access, space, sources, wait_for=WaitFor.INDEXED)
+            query = "aurora release checklist"
+            options = {"budget": 800, "limit": 1, "allowed_refs": refs}
+            expected = await app.engine.recall(access, query, **options)
+            archive = RecallArchive(app.engine.recall_strategy)
+            with archive.capture() as (trace, state):
+                actual = await app.engine.recall(access, query, trace=trace, **options)
+            self.assertEqual(actual, expected)
+            self.assertEqual(len(actual), 1)
+            self.assertEqual(dict(state["stages"])["resolved"], 2)
+            self.assertEqual(dict(state["stages"])["visible"], 1)
+            self.assertTrue(state["typescript"]["channels"])
+            self.assertTrue(any(row["reason"] == "selected" for row in state["composition_decisions"]))
+            stages = {row["name"]: row["items"] for row in state["typescript"]["evidence_stages"]}
+            self.assertNotIn("turn-2", {item["ref"].get("source_id") for rows in stages.values() for item in rows})
+            self.assertEqual([item["ref"]["source_id"] for item in stages["visible"]], [actual[0].ref.source_id])
+            self.assertNotIn("text", stages["resolved"][0])
+            omitted, = refs.difference(item.ref for item in actual)
+            misses = archived_misses(state, space, {omitted.source_id})
+            self.assertIn("composition_input", [row["stage"] for row in misses[0]["stages"]])
+            self.assertNotIn("visible", [row["stage"] for row in misses[0]["stages"]])
+
+            anonymous = RecallTrace(composition=True)
+            await app.engine.recall(access, query, trace=anonymous, **options)
+            self.assertEqual(anonymous.stages, trace.stages)
+            self.assertEqual(anonymous.composition, trace.composition)
+            self.assertFalse(hasattr(anonymous, "typescript"))
+
+            await app.engine.observe(access, space, [
+                replace(sources[0], ref=replace(sources[0].ref, source_version="2"), withdrawn=True, text=None),
+            ], wait_for=WaitFor.ACCEPTED)
+            with archive.capture() as (trace, current):
+                await app.engine.recall(access, query, trace=trace, **options)
+            current_refs = {item["ref"].get("source_id")
+                            for stage in current["typescript"]["evidence_stages"] for item in stage["items"]}
+            self.assertNotIn(sources[0].ref.source_id, current_refs)
+
     async def test_typescript_formation_snapshot_restores_without_model_formation(self) -> None:
         space = SpaceRef("evaluation", "snapshot")
         access = AccessContext("evaluation", "snapshot", frozenset({space}), frozenset({space}))
