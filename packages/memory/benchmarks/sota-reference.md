@@ -1342,6 +1342,10 @@ OmniMemEval 的 LongMemEval-S 表中，AI-Memory-Book 报告 **96.00%（480/500�
 
 `ts-locomo-aimemorybook-native-pilot-v2.n4hCWORk/scoring/verified.json` 与 `independent.log` 逐字相同，SHA-256 为 `43ecb9cd3ef3d0c3767e4ea1f0f88ac8820ae40adb63d87698d37a234c181353`，`plan.json` 为 `20305c768b49e7891861843a0e3d413eaebcb633c34d6aef728245a8229d3e85`，`native.json` 为 `e3978141dfaac25fd230862e911b979eba2febbda3d78fbc7831655feb4748cf`。
 
+同一固定检索器已覆盖首份完整公开开发历史 `conv-26` 的 **152/152** 道题。沿用原题序、会话写入方式、检索配置及候选冻结摘要。从空库重建 **19** 个会话、**419** 条发言，其中 **116** 条附图像说明。逐文件核对 **152** 份查询收件并沿原发言、日期和顺序回溯累计 **35,346** 次发言交付。前 **5** 题入模正文逐字复现，隔离和删除复检通过。检索 P50 **205.61 毫秒**，新增生成调用 **0**。首个扩展启动将新驱动写入原清单覆盖的文件名，校验失败后在写入及查询前退出。新目录保留原清单及其原文件，新驱动单独校验。
+
+扩展检索 `ts-locomo-aimemorybook-first-history-retrieval-v2.3Jj7WevY/verified.json` SHA-256 为 `6e23f755fec23d8b698f0c06e3ba1bf361d250e4f3f3be91c1bd7bed960f7365`，同目录 `plan.json` 为 `3dc7ec0a52f26b46a251022e498c0fd7550169bb5c7d2f143f0115b4e1478fbb`。原生配对预检逐题重建 **152** 份 TypeScript `1437923` 候选交付并核验原生作答和裁判收件。先导 **5** 题两侧沿用原收件，其余 **147** 题沿用 MemOS OSS 同题批次的候选收件，其中的无效候选也保留。只有 AI-Memory-Book 侧的新题发起原生作答和裁判请求。预检生成调用 **0**，共享准入与原生提示已核对。进程 `ts-locomo-aimemorybook-first-history-native.7tTrhmAt` 已写入先导五对并进入原生评分，`scoring/plan.json` SHA-256 为 `ded40d69b2561fb9f3c7f4e8479e0098ed9872d4171a3760aed21d5e5ee3881e`，`scoring/contexts.json` 为 `f79039dd47cf5b87f170b43f191f71e7fb472c79918e6522512743f7a2b085de`。全历史的共同有效分母和主指标将在独立复判后登记。
+
 ### PersonaMem-v2 公开检索归档
 
 两侧用同一原生题面、选项、模型和判分重答的协议见[已暴露开发题的同环境对照](omni-protocol.md#personamem-v2-已暴露开发题的同环境对照)。[实际重答结果](omni-persona-maasv-public-dev-v1-report.md)为推荐版 72/120 对 Maasv 公开上下文 70/120，按用户重抽的 95% 差值区间为 [−6.67, +10.00] 个百分点。该结果不能推断公开排名。下文只核对发布方归档。原答复不作为新对照。
