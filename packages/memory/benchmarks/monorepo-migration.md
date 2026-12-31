@@ -2075,7 +2075,9 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 串行补跑的商店在 **165.999** 秒就绪，并返回了成功的页面和查询响应。评估器清理前商店已以状态 **143** 退出，原生请求随后收到连接拒绝。该组 **0/6** 步共同有效，冻结候选仍有六步完整轨迹。终态 `ts-shopping-mage60-serialized.DllTQLZr/status.json` SHA-256 为 `8fac918c5df9dbac18f7bb10172def55b0c5d57cf268ead777a528eed469601b`，同目录 `mage-060/native-run/store-process.json` 为 `9f4343cfb282ad6adf03ba8b71f6d19f7020498c18dce515d0e0e7a0c6a3a639`。
 
-新隔离批次只给原生商店进程增加信号记录。模拟终止预检核验记录可识别发送进程，且保留原退出状态，新增模型调用 **0**。恢复沿用原 MAGE 源、商店实现、商品索引、题单、原生提示、模型、评分入口和共享限流。已按序取得商店锁并启动原生臂与信号记录，冻结候选回执仍可直接用于配对。目录 `ts-shopping-mage60-signal.3eRnflVi` 下，`plan.json` SHA-256 为 `913bc8cf40221abcba84d0296b014a225095ad7f0eb96a6d8182ff6eea6e6f71`，信号记录启动器 `trace-store` 为 `79e7944dd15e5b1a8e610a7392f80623d8c6c6662a833de009d54edca94d37ce`。退出原因仍待本批运行证据确认。
+新隔离批次只给原生商店进程增加信号记录。模拟终止预检核验记录可识别发送进程，且保留原退出状态，新增模型调用 **0**。恢复沿用原 MAGE 源、商店实现、商品索引、题单、原生提示、模型、评分入口和共享限流。已按序取得商店锁并启动原生臂与信号记录，冻结候选回执仍可直接用于配对。目录 `ts-shopping-mage60-signal.3eRnflVi` 下，`plan.json` SHA-256 为 `913bc8cf40221abcba84d0296b014a225095ad7f0eb96a6d8182ff6eea6e6f71`，信号记录启动器 `trace-store` 为 `79e7944dd15e5b1a8e610a7392f80623d8c6c6662a833de009d54edca94d37ce`。
+
+该批商店在 **24.616** 秒就绪，随后收到主机 `earlyoom` 发出的 `SIGTERM`（发送者 PID **1285**，UID **0**）。信号记录与存储生命周期回执一致，商店在评估器清理前以 **143** 退出，原生 MAGE 仍为 **0/6** 步共同有效。已核对发送者的进程启动时间早于信号，当前账号可见的系统日志未提供触发时的内存余量。候选六步回执继续保留。终态 `status.json` SHA-256 为 `b50df520d29345c4647aee6c3317fa37c4a3bbb1418f4e19c2dc2d8333734ae7`，信号记录 `mage-060/native-run/store-signals.log` 为 `ea478a5d485ff1327ae0d9a69f926c98116e9329ab2609803763d28577e5addd`，商店进程回执为 `f45375e698b39ee072e42b76cb9701698f961f45b54ec5c48283aef41908d4ad`。
 
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
