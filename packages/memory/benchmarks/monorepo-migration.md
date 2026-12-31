@@ -2097,6 +2097,10 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 第 **60** 组原生 MAGE 的增量解码补跑已进入正式开发执行。新契约相较历史失败批次仅增加商品解码模式和商店进程源码摘要，实际契约与预检逐项一致。已核验候选 **6** 步和 **7** 份原生收件，沿原生提示、判分和共享准入执行 MAGE，并记录主机可用内存和商店信号。首次核验确认原生商店进程已被采样，当前尚无新增有效配对。目录 `ts-shopping-mage60-stream-native-recovery.NfDvaUDu` 的 `plan.json` SHA-256 为 `eea6caaac9fe0f5046590ea93fe92a93250826e661ba2bd8b9d259b4a4141ece`，预检和实际契约摘要均为 `effbe816ee8fe658da355070497db209b7b8a0aa0bed06da891a114694874d64`。首次派发因启动脚本仅有读取权限而未进入预检，保留原启动错误，随后由 Bash 读取同一脚本。
 
+组 **131** 的候选使用 MemoryArena 官方 WebShop Lite，补跑使用同一增量解码器。用该商店的冻结原生预处理、完整属性文件和固定随机状态，对同一商品库开头 **3,688** 条完整商品运行标准读取与增量读取。两侧商品内容和顺序、商品索引、价格、属性索引与结束后的随机状态摘要全部一致。预检未发起模型调用。目录 `ts-shopping-lite-catalog-equivalence.9f1VODrH/verified.json` SHA-256 为 `04032f26f1ff5ab4da7a3cf4120ae7b6bf55dd242ebf76731fa5e83f21fd3903`。
+
+候选控制器已经生成并校验组 **131** 的隔离运行入口，使用原候选检查点和带原始成交价格的 MAGE 六步归档。运行入口保持冻结评估器与原生路由，只在 WebShop Lite 进程内选用增量解码并采集内存。已确认控制器在等待组 **60**，取得同一串行商店锁后将依据主机内存余量启动。其他组继续使用各自冻结回执。目录 `ts-shopping-frozen-group131-candidate-stream.VMvSJ09O` 的 `plan.json` SHA-256 为 `353966b51b034a94dc2a405f4788625d419f99a78f1ed759cd4033dcc942eb43`，生成的 `run-one-candidate.py` 为 `23e11a790d5890d90854bcd51c75363c7bd4b069a5f7b8ff0f256b701d1058ef`。候选尚待运行和共同评分。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
