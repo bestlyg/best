@@ -541,6 +541,8 @@ DBBench 的前 **120/151** 题已独立复判，**120/120** 对共同有效。Ty
 
 隔离续跑保留前 **122** 对、原生对照快照以及第 **123** 题已独立复判的对照臂，候选从冻结的 **122** 份形成响应恢复。用同一 MySQL 镜像离线重建原 **151** 题评分协议，逐字段相同，新增模型调用 **0**。同目录 `resume-plan.json` SHA-256 为 `1b7b100b381b67d77c5df2300825904d132fa6b01d8af20a1fbf720bff1e0d09`，`offline-resume-verification.json` 为 `ec149f5e8ab5cbcb73606f0aad5f465a5a8eb02a425341167eab4a718ee3c32b`。续跑控制器已进入 `waiting_for_frozen_auxiliary`，候选第 **123–151** 题尚未结算。
 
+ALFWorld 的原 **120** 局冻结评估在候选初始化辅助模型时记录 `httpx.ConnectError`，退出前尚未进入首局。已在隔离目录依照原预设和原生 SkillNudge + streamICL 重新预检，生成的运行计划与原批逐字相同。首次重派缺少评估器导入路径，在预检前退出。修正路径后，`ts-alfworld-qwen202-auxiliary-ready-v2.n5MwKusA` 已进入 `waiting_for_frozen_auxiliary`。其 `reactivation.json` SHA-256 为 `ea182a55c8cc87c7bfa3e25d4ea519c06b540519886d7743b9ae94603b20ae1b`，尚无可评分回执。
+
 #### 2.0.2 统一预设的 PersonaMem-v2 原生复验
 
 冻结的 TypeScript `1437923` 复验 **118** 道公开开发题，每份历史各取一题。预检逐项对照历史开发计划的任务身份、题序、两臂作答顺序、官方输入协议和题单摘要。两臂均重新形成和作答，使用原生提示、官方准确率判分、同一模型和辅助服务。原生 MemOS OSS **2.0.36** 使用独立的 Qdrant **1.15.3** 和 Neo4j **5.26.6**，实测 worker 契约与历史批次逐项一致，生成限流身份更新为本轮在用的共享准入。
@@ -1505,6 +1507,8 @@ TypeScript `e5edb7b1` 固定上述 **30** 道公开开发题，复放统一预�
 InfBench 第 **24–30** 题的隔离原生检索及配对已结算。逐一核对 **7** 个冻结位置，**5/7** 份原生检索可进入配对并全部独立复判。第 **28、30** 题原生 MemOS OSS 在形成读取阶段超时。新结算的第 **29** 题 **1/1** 对有效，TypeScript `274ff2e` F1 **49.48%**，同批原生 MemOS OSS **12.29%**，按未舍入分数差 **+37.19** 个百分点。检索复核 `ts-infbench-native-neo4j-recovery-24-30.Jcn7BMCx/verified.json` SHA-256 为 `c7cef5a1424c101d266ac93a215e8677cf69adfdbf74cba49481bc9b7a9712f7`，同批 `pairing/verified.json` 为 `8bb4a40f68c45bc3144924965961013da27394adafaf32ad901f1ef38f96d681`。
 
 第二次隔离批覆盖冻结位置 **28、31–36**，逐题核对检索、输入预检和隔离快照。第 **28** 题通过预检及原生作答独立复判，**1/1** 对有效。TypeScript `274ff2e` F1 **45.00%**，同批原生 MemOS OSS **47.83%**，差 **−2.83** 个百分点（0 胜、0 平、1 负）。第 **31–36** 题的原生模型收件均未通过核验，排除 **6** 对。本次恢复批 **1/7** 对共同有效，按自身分母单列。目录 `ts-infbench-native-recovery-28-36.gR2KGUAq/pairing` 的 `verified.json` SHA-256 为 `9d7c2466ef9f43e5b1e4097cec42d2acab96e43a99a505855c5b6c3b763a8831`，第 **28** 题 `question-028/independent-native.json` 为 `56bb85885bb8777a73e696d5b5a9d24a01c42bae27d4f066effec273cf049cf2`。
+
+第 **37** 题的独立原生补跑已退出。MemOS OSS 从空库写入 **19** 条来源，召回只有一份未验证的嵌入收件，错误为 `APIConnectionError`，未调用作答模型。补跑 **0/1** 对共同有效，排除原因 `unverified_model_receipt`。检索和排除回执 `ts-infbench-native-recovery-37.Ur4b6PuO/verified.json` SHA-256 为 `5b8d18e2c0d50e0587cf8dc2983f0a3b9fa292c5effac42c225ebae8939a6673`。
 
 #### 原生 MemOS 的 Neo4j 就绪检查
 
