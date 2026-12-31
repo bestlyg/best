@@ -1815,7 +1815,7 @@ Search 评估器提供 `--duplicate-first-tool-omission`。触及既定输入预
 
 Search 的原生恢复入口此前直接比较 Python 运行时协议和落盘 JSON。冻结题单的 `screening` 字段把元组落盘为数组，直接比较会拒绝同一批次。现改为按规范化 JSON 摘要校验，复现用例在旧代码失败，修复后通过，题序实际变化仍被拒绝。本地 Search 相关用例 **12** 项和 **10** 个子测试通过。
 
-重复优先顺序的 BM25 只在独立目录补跑原失效臂。前置启动在重建环境、检查协议表示和验证旧轨迹原始路径时退出，均未新增评分。当前补跑用原 Search Python 环境、原题序、提示、分词器、依赖、模型和裁判，并让原候选通过原生复核读取原位置的轨迹文件。候选与原对照的原始收件保持不变。补跑 `ts-search-duplicate-W07-bm25-recovery-v5.PDyN3Kzp/plan.json` SHA-256 为 `508820b82f2dba91ab483446e1de715d50a74f7a4b844ee2f2313108bbfdb073`，同目录协议复核 `resume-protocol.json` 为 `f8aa16d7380f42cb21a0d94ec86b9ca357b8eb90df97bb00d1bb62c3ce4e6d96`。补跑分数待独立复判。
+重复优先顺序的 BM25 只在独立目录补跑原失效臂。前置启动在重建环境、检查协议表示和验证旧轨迹原始路径时退出，均未新增评分。当前补跑用原 Search Python 环境、原题序、提示、分词器、依赖、模型和裁判，并让原候选通过原生复核读取原位置的轨迹文件。候选与原对照的原始收件保持不变。补跑 `ts-search-duplicate-W07-bm25-recovery-v5.PDyN3Kzp/plan.json` SHA-256 为 `508820b82f2dba91ab483446e1de715d50a74f7a4b844ee2f2313108bbfdb073`，同目录协议复核 `resume-protocol.json` 为 `f8aa16d7380f42cb21a0d94ec86b9ca357b8eb90df97bb00d1bb62c3ce4e6d96`。该补跑已完成独立复判。重复优先顺序的原生 BM25 臂补齐后，**1/1** 组、**16/16** 步共同有效。原候选逐字复用，两臂官方 **PS、SR 均为 0.00%**。原顺序批次的 BestMemory **PS 6.25%、SR 100.00%**，同批原生 BM25 两项均为 **0.00%**。默认沿用原顺序，两种传输策略的实测质量比较目前只覆盖一个公开开发组。复核 `ts-search-duplicate-W07-bm25-recovery-v5.PDyN3Kzp/verified.json` SHA-256 为 `254f601209ae9754af231381760d11b8d2a06444dc169aadc22326b754709469`，同目录 `search.json` 为 `af731b503f7dd7c2d6fdb679f5900e84e8657fc1eda6dfcb61e7e7fdcb9d6020`。
 
 #### 复用同一子题的精确输入计数
 
