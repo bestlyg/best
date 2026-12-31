@@ -980,15 +980,11 @@ export class CrossEncoderPassageFilter implements PassageFilter {
       return null;
     }
 
-    const sortedUnitLens = units
-      .map((u) => u.chunk.text.length)
-      .sort((a, b) => a - b);
-    const p75UnitLen = sortedUnitLens.length
-      ? sortedUnitLens[Math.floor((sortedUnitLens.length - 1) * 0.75)]
-      : 0;
-    const expand =
-      (this.expandBeforeChars > 0 || this.expandAfterChars > 0) &&
-      (this.expandMinUnitChars === 0 || p75UnitLen >= this.expandMinUnitChars);
+    let expand = this.expandBeforeChars > 0 || this.expandAfterChars > 0;
+    if (expand && this.expandMinUnitChars !== 0) {
+      const lengths = units.map(({ chunk }) => codePointLength(chunk.text)).sort((a, b) => a - b);
+      expand = lengths[Math.floor((lengths.length - 1) * 0.75)] >= this.expandMinUnitChars;
+    }
 
     const chosen = new Map<string, TextSpan[]>();
     for (const idx of [...picked].sort((a, b) => a - b)) {

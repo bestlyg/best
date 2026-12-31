@@ -1013,8 +1013,7 @@ class CrossEncoderPassageFilter(PassageFilter):
             if self.config.expand_min_unit_chars == 0:
                 expand = True
             else:
-                # 用 75 分位而非中位数衡量片段粒度：含短对白行的长篇叙事仍由长叙事段体现，
-                # 而纯原子事实行或短对话流即使上四分位也稳定低于阈值，避免把相邻无关行扫入窗内。
+                # 以 Unicode 码点计长，用上四分位衡量候选片段粒度。
                 unit_lengths = sorted(len(chunk.text) for _, chunk in units)
                 p75_len = unit_lengths[(len(unit_lengths) - 1) * 3 // 4]
                 expand = p75_len >= self.config.expand_min_unit_chars

@@ -140,6 +140,30 @@ const longHasNeedle =
     spans.some((s) => input.longText.slice(s.startChar, s.endChar).includes(input.needle)),
   );
 
+const expansionGate = new CrossEncoderPassageFilter(
+  { maxPairs: 2, maxPassages: 1, expandAfterChars: 5, expandMinUnitChars: 140 },
+  {
+    async score(_query, texts) {
+      return texts.map((text) => text.includes("needle") ? 0.95 : 0.1);
+    },
+  },
+  new BeforeSectionFilter("Notes"),
+);
+const expansionOther = {
+  ...longEv,
+  ref: new SourceRef(space, "inline", "other", "1"),
+  text: "x".repeat(200),
+};
+const expansionGateTexts = [];
+for (const prefix of input.expansionGatePrefixes) {
+  const text = prefix + "Notes";
+  const selected = await expansionGate.select(
+    "needle", passagesFromEvidence([{ ...longEv, text }, expansionOther]),
+  );
+  const spans = selected.get(refKey(longEv.ref));
+  expansionGateTexts.push(spans.map((span) => text.slice(span.startChar, span.endChar)).join(""));
+}
+
 const features = {
   terms: [...new TermFeatures().extract(input.featureText)].sort(),
   bigrams: [...new BigramFeatures().extract(input.featureText)].sort(),
@@ -254,6 +278,7 @@ console.log(
     bm25Hits,
     cohesionIds,
     longHasNeedle,
+    expansionGateTexts,
     features,
     beforeText,
     sectionTexts,
