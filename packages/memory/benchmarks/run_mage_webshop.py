@@ -65,7 +65,9 @@ def run_store(args, mage, native):
     env.update(PYTHONUNBUFFERED="1", PYTHONDONTWRITEBYTECODE="1")
     command = [str(args.worker_python.absolute()), "-B", str(worker), str(mage), str(args.assets),
                str(args.human_attributes), str(args.dataset), str(address_file)]
-    if args.stream_product_catalog:
+    if args.preclean_product_catalog:
+        command.append("--preclean-product-catalog")
+    elif args.stream_product_catalog:
         command.append("--stream-product-catalog")
     with (native / "store.log").open("wb") as log:
         process = subprocess.Popen(command, cwd=native, env=env, stdout=log, stderr=log)
@@ -123,10 +125,11 @@ def run(args):
         "mage_attributes_sha256": MAGE_ATTRIBUTES_SHA, "asset_verification": asset_proof,
         "native_steps_per_subtask": TURN_LIMIT, "judge_retries": 0, "retry_empty_stop": True,
     }
-    if args.stream_product_catalog:
+    if args.stream_product_catalog or args.preclean_product_catalog:
         worker = Path(__file__).with_name("mage_webshop_store.py")
         contract["product_catalog_loader"] = {
-            "mode": "streaming", "worker_sha256": sha256(worker.read_bytes()).hexdigest(),
+            "mode": "streaming-preclean" if args.preclean_product_catalog else "streaming",
+            "worker_sha256": sha256(worker.read_bytes()).hexdigest(),
         }
     args.output.mkdir(mode=0o700)
     write_json(args.output / "contract.json", contract)
@@ -205,8 +208,11 @@ if __name__ == "__main__":
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--asset-verification-receipt", type=Path)
     parser.add_argument("--group", type=int, required=True)
-    parser.add_argument("--stream-product-catalog", action="store_true",
-                        help="Decode product records incrementally in the native store")
+    catalog = parser.add_mutually_exclusive_group()
+    catalog.add_argument("--stream-product-catalog", action="store_true",
+                         help="Decode product records incrementally in the native store")
+    catalog.add_argument("--preclean-product-catalog", action="store_true",
+                         help="Apply the native product cleaner as each batch of records is decoded")
     parser.add_argument("--preflight", action="store_true", help="Verify frozen inputs without starting the model or store")
     args = parser.parse_args()
     for key in ("dataset", "assets", "human_attributes", "output"):

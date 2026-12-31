@@ -19,7 +19,8 @@ class NativeStoreTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = SimpleNamespace(worker_python=root / "python", assets=root,
-                                   human_attributes=root, dataset=root, stream_product_catalog=True)
+                                   human_attributes=root, dataset=root, stream_product_catalog=True,
+                                   preclean_product_catalog=False)
             process = Mock()
             process.poll.side_effect = [None, None, -9]
             process.wait.return_value = -9
@@ -42,7 +43,8 @@ class NativeStoreTests(unittest.TestCase):
         with TemporaryDirectory() as directory:
             root = Path(directory)
             args = SimpleNamespace(worker_python=root / "python", assets=root,
-                                   human_attributes=root, dataset=root, stream_product_catalog=False)
+                                   human_attributes=root, dataset=root, stream_product_catalog=False,
+                                   preclean_product_catalog=False)
             process = Mock()
             process.poll.return_value = None
             process.wait.return_value = -15
@@ -87,7 +89,28 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual(engine.json.load(products), [{"asin": "test"}])
                 self.assertEqual(engine.json.load(attrs), {"test": ["fiction"]})
                 self.assertEqual(engine.json.loads('{"id": "test"}'), {"id": "test"})
-            streamed.assert_called_once_with(products)
+            streamed.assert_called_once_with(products, clean_products=None)
+
+    def test_precleaning_uses_the_native_cleaner_in_batches(self):
+        rows = [{"id": i, "unused": str(i), "nested": {"unused": i}} for i in range(8193)]
+        raw = json.dumps(rows)
+
+        def clean(products):
+            for product in products:
+                product.pop("unused", None)
+            return products
+
+        with TemporaryDirectory() as directory:
+            catalog = Path(directory) / "items_shuffle.json"
+            catalog.write_text(raw)
+            engine = SimpleNamespace(json=json, clean_product_keys=Mock(wraps=clean))
+            configure_catalog(engine, catalog, stream_catalog=False, preclean_catalog=True)
+            with catalog.open() as products:
+                actual = engine.json.load(products)
+
+        self.assertEqual(actual, clean(json.loads(raw)))
+        self.assertEqual(actual, clean(actual))
+        self.assertEqual([len(call.args[0]) for call in engine.clean_product_keys.call_args_list], [4096, 4096, 1])
 
 
 class CheckoutAuditTests(unittest.TestCase):

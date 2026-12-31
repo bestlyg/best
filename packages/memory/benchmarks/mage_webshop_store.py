@@ -9,9 +9,10 @@ from types import SimpleNamespace
 
 
 _JSON_SPACE = re.compile(r"[ \t\r\n]*")
+_CATALOG_BATCH_PRODUCTS = 4096
 
 
-def load_product_catalog(stream, *, chunk_size=1024 * 1024):
+def load_product_catalog(stream, *, chunk_size=1024 * 1024, clean_products=None):
     """Decode the ordered catalog using the stdlib without retaining its full JSON text."""
     buffer = ""
     cursor = 0
@@ -38,6 +39,7 @@ def load_product_catalog(stream, *, chunk_size=1024 * 1024):
         raise ValueError("Expected an array of Shopping products")
     cursor += 1
     products = []
+    batch_start = 0
     token = next_token()
     if token != "]":
         while True:
@@ -55,6 +57,9 @@ def load_product_catalog(stream, *, chunk_size=1024 * 1024):
                     buffer = unread + more
                     cursor = 0
             products.append(product)
+            if clean_products is not None and len(products) - batch_start == _CATALOG_BATCH_PRODUCTS:
+                products[batch_start:] = clean_products(products[batch_start:])
+                batch_start = len(products)
             token = next_token()
             if token != ",":
                 break
@@ -65,21 +70,24 @@ def load_product_catalog(stream, *, chunk_size=1024 * 1024):
     cursor += 1
     if next_token():
         raise ValueError("Unexpected data after the Shopping catalog")
+    if clean_products is not None and batch_start < len(products):
+        products[batch_start:] = clean_products(products[batch_start:])
     return products
 
 
-def configure_catalog(engine, path, stream_catalog):
-    if stream_catalog:
+def configure_catalog(engine, path, stream_catalog, *, preclean_catalog=False):
+    if stream_catalog or preclean_catalog:
+        clean_products = engine.clean_product_keys if preclean_catalog else None
         # Only switch the product file. Attribute files and Lucene documents use native JSON.
         def load(stream):
             if stream.name == str(path):
-                return load_product_catalog(stream)
+                return load_product_catalog(stream, clean_products=clean_products)
             return json.load(stream)
 
         engine.json = SimpleNamespace(load=load, loads=json.loads)
 
 
-def serve(mage, assets, human_attributes, dataset, address_file, *, stream_catalog=False):
+def serve(mage, assets, human_attributes, dataset, address_file, *, stream_catalog=False, preclean_catalog=False):
     """仅监听回环地址，由上层评估进程管理生命周期。"""
     sys.path.insert(0, str(mage / "benchmark/webshop/WebShopEnv"))
     from flask import request
@@ -90,7 +98,7 @@ def serve(mage, assets, human_attributes, dataset, address_file, *, stream_catal
     engine = importlib.import_module("web_agent_site.engine.engine")
     catalog = assets / "items_shuffle.json"
     store.DEFAULT_FILE_PATH = str(catalog)
-    configure_catalog(engine, catalog, stream_catalog)
+    configure_catalog(engine, catalog, stream_catalog, preclean_catalog=preclean_catalog)
     store.BUNDLE_GOAL_PATH = str(dataset)
     engine.DEFAULT_ATTR_PATH = str(assets / "items_ins_v2.json")
     engine.HUMAN_ATTR_PATH = str(human_attributes)
@@ -123,6 +131,7 @@ def serve(mage, assets, human_attributes, dataset, address_file, *, stream_catal
 if __name__ == "__main__":
     arguments = sys.argv[1:]
     stream_catalog = arguments[-1:] == ["--stream-product-catalog"]
-    if stream_catalog:
+    preclean_catalog = arguments[-1:] == ["--preclean-product-catalog"]
+    if stream_catalog or preclean_catalog:
         arguments = arguments[:-1]
-    serve(*(Path(value) for value in arguments), stream_catalog=stream_catalog)
+    serve(*(Path(value) for value in arguments), stream_catalog=stream_catalog, preclean_catalog=preclean_catalog)

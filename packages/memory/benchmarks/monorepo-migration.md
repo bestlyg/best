@@ -2122,6 +2122,12 @@ Shopping 开发题序第 **17** 个位置为组 **1**。原生 MAGE 的六步轨
 
 第 **60** 组终态 `status.json` SHA-256 为 `3b9e5edf0538d58c3e8033a6162476fd81f197d946cfc2c7367189311955c779`，采样 `memory.jsonl` 为 `e069e222eb5304a174b53d4379348d6b2f370d37652ceec7dcb2340f68e8135b`。第 **131** 组终态 `status.json` 为 `2957065877fd1617b96b7be917c3e8c967b2b897872e751957fe2f39a7216c52`，原生商店采样 `memory.jsonl` 为 `c8ed485a0ccf9a71ed41d63060db9e78a943a1e20da6d38ad4222adbe09959e2`。
 
+从已冻结的商品库样本估算 **14,591** 条商品的 Python 对象占用。MAGE 和 WebShop Lite 的原生清理函数结构相同，解码后的商品对象在清理前约为 **127.02 MiB**，清理后约为 **87.87 MiB**。这一估算来自对象尺寸统计。样本回执 `ts-shopping-catalog-heap-sample.o7BQYXAJ/verified.json` SHA-256 为 `cd38c696c1bdb51ffdb1003f26f15b5e8d8a732dfed6a7cb264e0b3aeb8c3c40`。
+
+新增 `--preclean-product-catalog`，在每批 **4,096** 条商品解码后执行原生清理，完整商品数组继续交给原生处理链。用同一公开样本和实际属性文件，在两套原生商店中逐项验证处理后的商品内容和顺序、商品索引、价格、属性索引和随机状态均一致。四次测量分别使用独立进程。对比原增量解码，样本峰值常驻内存在 MAGE 从 **1,768.76** 降到 **1,746.59 MiB**，在 Lite 从 **1,775.42** 降到 **1,756.40 MiB**。回执 `ts-shopping-product-preclean-equivalence.hCB572YP/verified.json` SHA-256 为 `8a0f366a5d446471b27d3441c85442abaef049824bc0ca1a05da571af9824af8`，MAGE 原生 CLI 预检契约 SHA-256 为 `b3aa9d7177cf29d50fe71e2b8ddb5d9e5249f280210b8a5b16721b1e8e837675`。预检与样本验证的模型调用为 **0**。本地离线协议回归 **307** 项及 **54** 个子测试通过。
+
+完整商品库首次预检时主机可用内存为 **42.89 GiB**，低于 **54 GiB** 启动下限，原生商店未启动。新控制器 `ts-shopping-mage60-preclean-memory-queued.WPAxwhBj` 按退避等待内存余量，达到原启动下限后再取得商店锁。继续使用冻结的三个只读 GET 请求及 **32 GiB** 运行停止下限。计划 `plan.json` SHA-256 为 `3cc3dc763d81529e0552dcd87e5d80adefbe54ff118e23c79109914e633b5a63`。完整库内存峰值和原生配对仍待验证。
+
 ### TypeScript ALFWorld 120 局开发池结算（2026-12-28）
 
 在 24 使用提交 `32727c2`、Node v24.11.0 和 `qwen38-27b@2.0.1`，加载 [周期跨轨迹技能归纳配置](../examples/configs/advanced_v2_windowed_skills.toml)。冻结序列为 `dev-pool`、`2026-W52`、`train_valid`，从空状态开始，两臂沿用原生行动提示、任务顺序和环境判分。技能由此前可见的交互轨迹形成。候选设置 SHA-256 为 `f7852569f0c76d267dbfb44462c80bb77d39f4c86feae7d9b0d8279e64ad6e8c`，题序 SHA-256 为 `9dd7471b2b6e62664b46ac30c9cca0c4d3fce7cf231970715b293e3e9703fb2b`。
