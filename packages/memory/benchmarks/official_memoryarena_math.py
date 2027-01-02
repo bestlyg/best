@@ -336,10 +336,8 @@ class PaperActions:
         return action
 
 
-def run_paper_arm(runner, cfg, key, tasks, attempts, checkpoint):
+def run_paper_arm(runner, cfg, key, tasks, attempts, checkpoint, *, start_memory=None):
     """复用整臂结果或精确匹配的动作前缀，重跑仍使用原生环境与评分器。"""
-    import requests
-
     root = Path(cfg["output"]["json_output_dir"]).resolve() / key / cfg["memory"]["memory_system_name"]
     prior = attempts[-1] if attempts else None
     previous_actions = None
@@ -356,6 +354,10 @@ def run_paper_arm(runner, cfg, key, tasks, attempts, checkpoint):
             checkpoint()
             if logs:
                 return logs
+    import requests
+
+    if start_memory is not None:
+        cfg = dict(cfg, memory=dict(cfg["memory"], base_url=start_memory()))
     root.mkdir(parents=True, exist_ok=True)
     attempt = {"directory": mkdtemp(prefix="attempt-", dir=root), "status": "running"}
     attempts.append(attempt)
@@ -705,7 +707,13 @@ def main():
          patch.object(runner.MathAgent, "execute_code", return_value="Unknown tool"), \
          serve(env_app) as env_url, \
          ExitStack() as services:
-        memory_urls = {name: services.enter_context(serve(app)) for name, app in applications.items()}
+        memory_urls = {}
+
+        def start_memory(name):
+            if name not in memory_urls:
+                memory_urls[name] = services.enter_context(serve(applications[name]))
+            return memory_urls[name]
+
         config = {
             "task_name": "math",
             "agent": {"model_name": args.model, "temperature": 0.0, "max_tokens": 8192,
@@ -731,11 +739,12 @@ def main():
             # 保持每篇论文完整序列，不跨论文复用用户记忆。
             for name in (methods if panel[args.split].index(case_id) % 2 == 0 else methods[::-1]):
                 cfg = dict(config, task_name="phys" if case_id.startswith("phys:") else "math",
-                           memory=dict(config["memory"], memory_system_name=name,
-                                       base_url=memory_urls.get(name, memory_urls[SDK_ARM])))
+                           memory=dict(config["memory"], memory_system_name=name, base_url=None))
                 make_client = reference_client if name == "long_context" else runner.MemoryClient
+                starter = partial(start_memory, name) if name in applications else None
                 with patch.object(runner, "MemoryClient", make_client):
-                    arms[name] = run_paper_arm(runner, cfg, paper_key, tasks, row["attempts"][name], checkpoint)
+                    arms[name] = run_paper_arm(runner, cfg, paper_key, tasks, row["attempts"][name], checkpoint,
+                                               start_memory=starter)
                 if timings:
                     row.setdefault("recall_ms", []).extend(timings)
                     timings.clear()

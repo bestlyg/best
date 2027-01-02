@@ -58,6 +58,70 @@ class FormalReasoningAuxiliaryTests(unittest.TestCase):
                 verify_reasoning_auxiliary(document)
 
 
+class FormalReasoningResumeTests(unittest.TestCase):
+    def test_cached_arm_reuses_verified_logs_without_opening_memory_service(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from official_memoryarena_math import SDK_ARM, digest, run_paper_arm
+
+        with TemporaryDirectory() as directory:
+            attempt = Path(directory) / "paper" / SDK_ARM / "attempt-previous"
+            attempt.mkdir(parents=True)
+            result = attempt / "result.jsonl"
+            saved = {"query_id": 0, "response": "cached response", "is_correct": True}
+            result.write_text(json.dumps(saved) + "\n")
+            action_file = attempt / "actions.json"
+            action_file.write_text('{"actions": []}')
+            attempts = [{"directory": str(attempt), "status": "valid", "sha256": digest(result),
+                         "actions_sha256": digest(action_file)}]
+            runner = SimpleNamespace(_get_paper_result_file=lambda cfg, _: Path(cfg["output"]["json_output_dir"])
+                                     / "result.jsonl")
+            cfg = {"output": {"json_output_dir": directory}, "memory": {"memory_system_name": SDK_ARM}}
+            start = Mock(side_effect=RuntimeError("auxiliary catalog unavailable"))
+            checkpoint = Mock()
+            self.assertEqual(run_paper_arm(runner, cfg, "paper", [None], attempts, checkpoint, start_memory=start),
+                             [saved])
+            start.assert_not_called()
+            checkpoint.assert_called_once()
+            action_file.write_text('{}')
+            with self.assertRaisesRegex(ValueError, "checkpoint fingerprint differs"):
+                run_paper_arm(runner, cfg, "paper", [None], attempts, checkpoint, start_memory=start)
+            start.assert_not_called()
+
+    def test_unscored_arm_opens_memory_service_before_creating_a_new_attempt(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        from official_memoryarena_math import SDK_ARM, run_paper_arm
+
+        with TemporaryDirectory() as directory:
+            runner = SimpleNamespace(MathAgent=SimpleNamespace(act=Mock()), EnvironmentClient=Mock(),
+                                     _get_paper_result_file=lambda cfg, _: Path(cfg["output"]["json_output_dir"])
+                                     / "result.jsonl")
+            cfg = {"output": {"json_output_dir": directory}, "memory": {"memory_system_name": SDK_ARM}}
+            checkpoint = Mock()
+            attempts = []
+            start = Mock(side_effect=RuntimeError("auxiliary catalog unavailable"))
+            with self.assertRaisesRegex(RuntimeError, "auxiliary catalog unavailable"):
+                run_paper_arm(runner, cfg, "paper", [None], attempts, checkpoint, start_memory=start)
+            start.assert_called_once()
+            checkpoint.assert_not_called()
+            self.assertEqual(attempts, [])
+
+            def run_task(request, tasks, key):
+                self.assertEqual(request["memory"]["base_url"], "http://127.0.0.1:12345")
+                result = Path(request["output"]["json_output_dir"]) / "result.jsonl"
+                result.write_text('{"query_id": 0, "response": "new response", "is_correct": false}\n')
+
+            runner.run_task_with_memory_and_env = run_task
+            start = Mock(return_value="http://127.0.0.1:12345")
+            self.assertEqual(run_paper_arm(runner, cfg, "paper", [None], attempts, checkpoint, start_memory=start),
+                             [{"query_id": 0, "response": "new response", "is_correct": False}])
+            start.assert_called_once()
+            self.assertEqual(attempts[0]["status"], "valid")
+
+
 class MABRecallExportTests(unittest.TestCase):
     def test_fixed_range_uses_the_native_query_from_the_matching_packet(self):
         from hashlib import sha256
