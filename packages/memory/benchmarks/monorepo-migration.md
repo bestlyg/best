@@ -709,6 +709,8 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 24 从恢复计划绑定的原辅助模型清单读取连接配置，解析成功，TCP 连接返回 `ECONNREFUSED`。探针发送 HTTP 请求和模型调用各 **0** 次。回执 `ts-qwen202-frozen-auxiliary-tcp.fiu1ajso/verified.json` 的 SHA-256 为 `f8adcbd4f761ddac368efc0764274a6e6e8ce09586eb405630003f4be36284d8`。
 
+同一冻结清单的复查显示，评估机 TCP 连接仍返回 `ECONNREFUSED`。工作站能建立 TCP 连接，但原客户端的模型目录请求返回 `RemoteProtocolError`。两条路径均未到达嵌入或重排模型，新增模型调用 **0**。复查回执 `ts-frozen-auxiliary-path-compare.ozHzrOpK/verified.json` 的 SHA-256 为 `bb0c79a7d743c91c0e9fad0b686cca8607bc8dcac6734b0556d7040dca9d8bb7`。
+
 第 **25、52** 题的画像游标分别为 **343/620**、**195/593**，均在嵌入索引前中止。用独立副本重启同一处理器，重建的首个未完成请求与各自原归档的末个形成请求摘要一致，离线核验在线调用 **0**。两题各按原 **2,048** token 上限再答一次。第 **25** 题再次到达上限并返回 `TruncatedJSONError`，版本和游标不变。第 **52** 题以 **73** 个输出 token 正常结束并成功解析，隔离库的版本数 **593→594**，画像游标 **195→197**。原始库摘要保持一致。
 
 隔离目录 `ts-longmemeval-qwen202-closed-index-recovery.BNkdvF67/plan.json` SHA-256 为 `ee1dc466944ee8dee841d832b58d8ce264a0c4d0681659381eb09650496074bb`。原归档快照为 `7d8a86eb6145efa5321018d39d107f863cf766c1fc837ce0da0da7409996d403`，原评分检查点为 `1c47fce5d9cbb16004777b0f31a774308a93b7e4dab84be3174992dedba15d9e`，完整离线回执 `offline/verified.json` 为 `3e2e58de635d2a992cce99732706c390921037344009c49282e0b3806ce56192`。既有队列与配对记录均保留。
@@ -742,6 +744,10 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 隔离控制器已入队，等待原批登记这三个位置的无效候选归档及原辅助服务就绪，再按原协议索引和配对。目录 `ts-longmemeval-qwen202-index-recovery-107-109.fZrwWruD` 中，`plan.json` SHA-256 为 `aabe87eb5385d1cfdb57f488598851e12d28fb6de2e2d8a8ac7654f6fe9f25a0`，`offline/verified.json` 为 `c1959a67d5fa4f47ff998bc33a97ecd16c22f05264fb68b76b2f73351aa6ab62`，`native-preflight.json` 为 `2f0edf6e0935bac4f81bdbf78e0960650b98aaf9c21100de87162897a5571606`。
 
 原批评分检查点已记录第 **106–109** 题全部缺少有效候选归档。前 **105** 个位置的检查点与续跑计划绑定的快照逐项一致。第 **106** 题和第 **107–109** 题的隔离控制器均已核对排除记录，原辅助服务探针报告 `ConnectError`，已进入等待。原批检查点 SHA-256 为 `cbac2b27996cd98e9af40984f7546a2a260dd87faac31ab665991dddac2d71a6`。各隔离目录的 `confirmed-original-exclusion.json` 分别为 `40a016c0aa0e26af9f8e3db19c75dbc62d0fdc568204c47325462781ff98450a` 和 `e574f96c5a796c8ec5c0350f5accc22404640fd0ed4d75f24f407fd997cb7fe9`。
+
+第 **110–113** 题的封存归档与前 **109** 题的快照逐项对账。四题均完成画像形成，索引阶段各留下一条包含两次尝试的嵌入 `ConnectError` 收件，召回调用 **0**。隔离副本逐条读回 **1,990** 条来源，以测试向量验证 **2,683** 个版本及 **4,671** 个分块。**4/4** 份无授权探针均为空，再次同步未发出嵌入请求。冻结的 **4/4** 条原生 MemOS OSS 检索均通过题序、出站查询、历史和工作进程收件核验。隔离控制器等待原批登记排除并验证原辅助服务，新批有效配对 **0/4**。
+
+目录 `ts-longmemeval-qwen202-index-recovery-110-113.csXlMP6B` 中，`plan.json` 的 SHA-256 为 `d73069b48c0007e0ceb4fd8958365378a2fb5ed8a5405817dec3edecce7da605`，`source-archive-snapshot.json` 为 `3b3e7a633c9b278117f1bdb378107ed9f3199241709e82be56ece7593e773745`，`native-preflight.json` 为 `2dd21ca89f3e62c4fe24707d3f2dab46b9bd58b76afa273e6f0b7652045ba245`，`offline/verified.json` 为 `765544e4a0e0d4aec5aa2efe3351e5ee075aa736cd582d2b7062d0965c7f52de`。续跑参数来自已核验的原评估进程，快照回执绑定 SHA-256 `76071026c45c25ea4aadbb62982785180c2c2aa506e4d10d6fd020e928a3e70b`。第 **114–120** 题的控制器 `ts-longmemeval-qwen202-index-recovery-114-120.IjJZd9vZ` 已按原协议入队，等待原候选归档闭合后核验最终七份回执。
 
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
