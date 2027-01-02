@@ -113,6 +113,8 @@ export interface VectorIndex {
   replaceSpace?(space: SpaceRef, groups: readonly (readonly [Ref, readonly VectorChunk[]])[]): MaybePromise<void>;
   upsert(ref: Ref, chunks: readonly VectorChunk[]): MaybePromise<void>;
   remove(ref: Ref): MaybePromise<void>;
+  /** Return false only when the granted spaces have no indexed chunks. */
+  hasChunks?(scope: ReadScope): MaybePromise<boolean>;
   search(
     scope: ReadScope,
     queryVector: readonly number[],

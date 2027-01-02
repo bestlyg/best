@@ -66,11 +66,10 @@ async function dense(
   limit: number,
   options: RecallOptions,
 ) {
-  const embedding = engine.config.embedding!;
-  const vectors = await embedding.embed([query]);
-  if (vectors.length !== 1) throw Error("Embedding count mismatch");
   const index = engine.config.vectors;
-  if (!index) return [];
+  if (!index || (index.hasChunks && !(await index.hasChunks(scope)))) return [];
+  const vectors = await engine.config.embedding!.embed([query]);
+  if (vectors.length !== 1) throw Error("Embedding count mismatch");
   const hits = await index.search(
     scope,
     vectors[0],

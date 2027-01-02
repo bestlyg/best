@@ -845,6 +845,8 @@ export class VectorRetriever implements Retriever {
     limit: number,
     allowedRefs?: readonly Ref[],
   ): Promise<Candidate[]> {
+    if (!scope.readSpaces.length || allowedRefs?.length === 0) return [];
+    if (this.index.hasChunks && !(await this.index.hasChunks(scope))) return [];
     const embed = async () => {
       if (this.embedding.embedQuery) return this.embedding.embedQuery(query);
       const vecs = await this.embedding.embed([query]);

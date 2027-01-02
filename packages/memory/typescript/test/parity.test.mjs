@@ -790,6 +790,54 @@ test("overflow excerpts preserve original source coordinates across projected pa
     ({ startChar: startChar - 1, endChar: endChar - 1 })));
 });
 
+test("vector recall skips query embeddings when the granted space has no indexed chunks", async (t) => {
+  const requested = new SpaceRef("tenant", "requested");
+  const unrelated = new SpaceRef("tenant", "unrelated");
+  const writer = new AccessContext("tenant", "owner", [requested, unrelated], [requested, unrelated]);
+  const reader = writer.narrow([requested]);
+  const source = (space) => ({
+    ref: new SourceRef(space, "inline", "receipt", "1"),
+    text: "not a lexical match",
+    speaker: "user",
+  });
+  for (const Index of [InMemoryVectorIndex, SQLiteVectorIndex]) {
+    for (const usePipeline of [false, true]) {
+      await t.test(`${Index.name} with ${usePipeline ? "configured" : "default"} recall`, async () => {
+        const index = new Index();
+        let queryCalls = 0;
+        let available = false;
+        const embedQuery = () => {
+          queryCalls++;
+          if (!available) throw Error("Embedding service unavailable");
+          return [1, 0];
+        };
+        const query = "needle";
+        const embedding = {
+          async embed(texts) {
+            return texts.map((text) => text === query ? embedQuery() : [1, 0]);
+          },
+          async embedQuery() { return embedQuery(); },
+        };
+        const recallPipeline = usePipeline
+          ? new RecallPipeline({ retrievers: [new VectorRetriever(index, embedding)] })
+          : undefined;
+        await using engine = await new MemoryEngine({ embedding, vectors: index, recallPipeline }).start();
+        assert.deepEqual(await engine.recall(reader, query, 100), []);
+        await engine.observe(writer, unrelated, [source(unrelated)], { waitFor: "indexed" });
+        assert.deepEqual(await engine.recall(reader, query, 100, { historical: true }), []);
+        assert.equal(queryCalls, 0);
+
+        await engine.observe(writer, requested, [source(requested)], { waitFor: "indexed" });
+        await assert.rejects(engine.recall(reader, query, 100), /Embedding service unavailable/);
+        available = true;
+        const hits = await engine.recall(reader, query, 100);
+        assert.deepEqual(hits.map(({ ref }) => refKey(ref)), [refKey(source(requested).ref)]);
+        assert.equal(queryCalls, 2);
+      });
+    }
+  }
+});
+
 test("vector recall projects real chunk offsets after supplementary Unicode characters", async () => {
   const space = new SpaceRef("tenant", "unicode");
   const access = new AccessContext("tenant", "user", [space], [space]);

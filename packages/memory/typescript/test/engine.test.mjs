@@ -296,7 +296,7 @@ test("non-retained source is reauthorized, never indexed or sent to the embeddin
   }), []);
   assert.equal(trace.hasRequestOnlyCandidates, true);
   assert.equal(new Map(trace.stages).get("visible"), 0);
-  assert.deepEqual(embedded, [c.query]);
+  assert.deepEqual(embedded, []);
   await assert.rejects(engine.publish(grant, revision), PermissionDenied);
   allow = false;
   assert.equal(await engine.readEvidence(grant, event.ref), undefined);

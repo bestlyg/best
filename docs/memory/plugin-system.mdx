@@ -58,6 +58,8 @@ print(",".join(config.eager_processors))
 
 > TypeScript 通过 `EngineConfig` 直接注入实现对象（如 `reranker`、`processors`、`fusion`），不共享 Python 插件 ID；详见[双语言自定义插件教程](./extensions)。
 
+向量索引可实现 `hasChunks(scope)`（TypeScript）或覆盖 `has_chunks(access)`（Python）。只有能确认所有授权空间都没有索引分块时才返回 `false`，此时召回跳过查询向量编码。内置内存与 SQLite 索引按授权空间执行这项检查。未提供探测的实现继续正常编码和检索。
+
 ### 在 TypeScript 中优先保留可容纳的全文
 
 在 `recall.pipeline` 的绑定选项中设置 `prefer_whole_source_matches = true`。同一来源版本同时有全文命中和片段命中时，若全文及首条渲染开销能放入请求预算，排序阶段使用全文。仅有片段命中或全文超出请求预算时，仍使用命中区间。后续过滤和组装继续核对来源范围、实际位置费用与总预算。该选项默认关闭。

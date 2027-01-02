@@ -147,6 +147,14 @@ export class InMemoryVectorIndex implements VectorIndex {
     this.#entries.delete(refKey(ref));
   }
 
+  hasChunks(scope: ReadScope): boolean {
+    const spaces = new Set(scope.readSpaces.map(spaceKey));
+    for (const entry of this.#entries.values()) {
+      if (entry.chunks.length && spaces.has(entry.space)) return true;
+    }
+    return false;
+  }
+
   search(
     scope: ReadScope,
     queryVector: readonly number[],
@@ -352,6 +360,13 @@ export class SQLiteVectorIndex implements VectorIndex {
       .prepare("DELETE FROM vector_chunks WHERE space=? AND id=?")
       .run(sk, id);
     this.#cache.get(sk)?.delete(id);
+  }
+
+  hasChunks(scope: ReadScope): boolean {
+    const probe = this.#db.prepare(
+      "SELECT 1 FROM vector_chunks WHERE space=? AND json_array_length(data)>0 LIMIT 1",
+    );
+    return scope.readSpaces.some((space) => probe.get(this.#space(space)) !== undefined);
   }
 
   search(

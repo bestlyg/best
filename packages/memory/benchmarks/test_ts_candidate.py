@@ -201,6 +201,9 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
         source = Source(ref=ref, locator={}, speaker="user", occurred_at=None, text="Aurora release checklist")
 
         async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent, embedding=embedding, model=_FakeModel()) as app:
+            self.assertEqual(list(await app.engine.recall(access, "aurora release", budget=1000)), [])
+            self.assertEqual(embedding.embed_calls, 0)
+            self.assertEqual(embedding.score_calls, 0)
             await app.engine.observe(access, space, [source], wait_for=WaitFor.INDEXED)
             try:
                 await app.engine.recall(access, "aurora release", budget=1000)
