@@ -905,7 +905,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
 
 
 
-    def test_prefetch_verdict_uses_worker_host_and_fresh_answers(self):
+    def test_prefetch_verdict_requires_original_query_worker_host_and_fresh_answers(self):
         from contextlib import redirect_stderr
         from io import StringIO
         from unittest.mock import AsyncMock, patch
@@ -922,11 +922,14 @@ class NativeMemOSDialogueTests(unittest.TestCase):
             root = Path(directory)
             gate = native.GenerationGate(root / "gate")
             gate.set_limit(1)
-            for index, (worker_host, reuse, expected) in enumerate((
-                ("T440-24", False, True), ("T440-14", False, False),
-                (None, False, False), ("T440-24", True, False),
+            for index, (worker_host, reuse, query_provenance, expected) in enumerate((
+                ("T440-24", False, True, True), ("T440-24", False, False, False),
+                ("T440-14", False, True, False), (None, False, True, False),
+                ("T440-24", True, True, False),
             )):
-                with self.subTest(worker_host=worker_host, reuse=reuse):
+                with self.subTest(worker_host=worker_host, reuse=reuse, query_provenance=query_provenance):
+                    receipt = {"memos_recall_input": native.MEMOS_RECALL_INPUT} if query_provenance else {}
+                    raw = json.dumps(receipt).encode()
                     args = Namespace(
                         prefetch_retrieval=False, prefetched_retrieval=root / "prefetch.json",
                         reuse_memos_from=None, reanswer_incomplete_from=None, reuse_advanced_answer=reuse,
@@ -940,7 +943,7 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                         patch.object(native, "frozen_inputs", new=AsyncMock(
                             return_value=({}, {}, dict(protocol, source_sha256="source"), spec, {}, "T440-24")
                         )),
-                        patch.object(native, "read_prefetch", return_value=(b"{}", [("question",)], ["excluded"], worker_host)),
+                        patch.object(native, "read_prefetch", return_value=(raw, [("question",)], ["excluded"], worker_host)),
                         patch.object(native, "load_omni"),
                         patch.object(native, "run", new=AsyncMock()),
                         patch.object(native, "audit", new=AsyncMock(return_value=proof)),
@@ -952,7 +955,10 @@ class NativeMemOSDialogueTests(unittest.TestCase):
                     self.assertIn("计划 2 对，实际评分 1 对，检索阶段排除 1 对，评分无效 0 对，共同有效 1/2 对", report)
                     self.assertIn("计入检索排除的情形界限为 +0.00 至 +100.00 个百分点", report)
                     self.assertIn("候选 1 胜、0 平、0 负", report)
-                    self.assertIn("检索回执缺少实际出站查询溯源", report)
+                    message = ("已核对成功检索的实际出站查询摘要" if query_provenance
+                               else "检索回执缺少实际出站查询溯源")
+                    self.assertIn(message, report)
+                    self.assertIn("Advanced 1/1，MemOS OSS 0/1", report)
                     self.assertIn("+100.00 至 +100.00 个百分点；不含检索阶段排除，不是置信区间", report)
                     self.assertIn("开发批次判定（不等同于正式留出验收）", report)
                     self.assertIn("距 100 个共同有效配对还差 99 对，本批不能用于正式验收", report)

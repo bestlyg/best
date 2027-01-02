@@ -698,12 +698,18 @@ async def main(args):
             high = (high * len(plan) + len(excluded)) / args.count
             result += (f"按全部计划题计算，计入检索排除的情形界限为 "
                        f"{low * 100:+.2f} 至 {high * 100:+.2f} 个百分点，不是置信区间。\n\n")
-        # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。旧归档缺少主机时仍可复核分数。
+        # comparison_plan 已逐题核对采用该协议的出站查询摘要。
+        if args.prefetched_retrieval or args.reuse_memos_from:
+            recall_input = json.loads(raw).get("memos_recall_input")
+        else:
+            recall_input = record.get("memos_recall_input")
+        verified_queries = recall_input == MEMOS_RECALL_INPUT
+        # 分阶段检索的实际主机来自绑定到评分回执的 worker 契约。
         matched_prefetch = (args.prefetched_retrieval is None
                             or (prefetched_host == source_host and not args.reuse_advanced_answer))
         decision = verdict(protocol["kind"], MEMOS, "准确率", valid, report.get("baseline_correct"),
                            report.get("candidate_correct"),
-                           matched=source_host == platform.node() and not args.reuse_memos_from
+                           matched=verified_queries and source_host == platform.node() and not args.reuse_memos_from
                            and matched_prefetch and shared_environment(source_host, protocol["model"])
                            and spec == AuxiliaryModels.load(DEFAULT_PATH))
         decision = "开发批次判定（不等同于正式留出验收）：" + decision
@@ -713,8 +719,7 @@ async def main(args):
         print(decision, file=sys.stderr)
         execution = ("MemOS OSS 复用原生写入和检索回执，历史耗时不计入本轮。"
                      if args.reuse_memos_from else "MemOS OSS 从相同可见历史原生写入和查询。")
-        recall_input = json.loads(retrieval.read_bytes()).get("memos_recall_input")
-        if recall_input == MEMOS_RECALL_INPUT:
+        if verified_queries:
             execution += "已核对成功检索的实际出站查询摘要；这不是答题提示审计。"
         else:
             execution += "检索回执缺少实际出站查询溯源，不据此认定查询无附加提示。"
