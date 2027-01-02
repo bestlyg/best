@@ -3223,6 +3223,14 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 隔离接续终态 `ts-longmemeval-frozen-isolated-tail.719sjTHi/verified.json` 的 SHA-256 为 `c0a795679b2ab2fd629ab6a308714f0faa2c759f90c4d40d1c4de3ead64cc374`，第 **67** 题 `position-067/scoring/verification.json` 为 `a995ec2396ce1ea170c7a346a3a8577d894910750f1813cc6826659baaef844e`。对账目录 `ts-longmemeval-tail-terminal-audit.f19iywa7` 的 `verified.json` 为 `30bcaff16e3292e407b8fee8c2695f40e292c0f5f007cdd7c0e27fae2df51745`。本次对账新增模型调用为 **0**。
 
+#### LongMemEval-S 已完成形成归档的索引续跑
+
+标准批第 **56、57、59、60、68–77** 题已关闭候选归档，且均无有效候选交付。逐题记录均是在画像处理进度到达已写入的最后一个版本后，向相同共享嵌入服务连续两次连接失败。该批共 **7,038** 条来源、**2,712** 条派生记忆、**9,750** 个版本，原向量索引和召回请求均为 **0**。第 **58、61–67** 题已有独立配对，未列入此续跑。
+
+14 份库及正文已复制到隔离目录。续跑使用原冻结 TypeScript **`950d17e`**、Node **24.11.0**、`qwen38-27b@2.0.1`、原辅助服务清单、共享生成限流和评分入口 **`50091ca`**。按冻结顺序核对四份原生 MemOS OSS 分片，逐条绑定原生出站查询、写入及检索回执。恢复前保留原候选失败行、SQLite、正文和原生分片的摘要。隔离预检已逐条读回 **7,038** 条来源，验证 **14/14** 份无授权读回请求均为空。测试向量索引共写入 **9,750** 个版本的 **16,850** 个向量区间，第二次同步未发出嵌入请求。预检新增远端辅助和生成请求均为 **0**。真实续跑副本保留未索引状态，原辅助服务的目录探针仍返回 `ConnectError`。控制器在退避等待，通过原目录、嵌入和重排探针后才开始在线索引、召回和独立评分。当前暂无新增有效配对。
+
+恢复目录 `ts-longmemeval-qwen201-index-recovery.4BZgf6mc` 的 `plan.json` SHA-256 为 `4339d5f7e73a9a5c347a116ed39111cfa8f026cae286491e9d0e4d673555332e`，`offline/verified.json` 为 `8cfca982f54dff6a08e4c24bd4067d98ccebc0fad8d0a904c2456969429e6c6d`，`recover.py` 为 `adc96d0167454f38d15c55fb68e4c914337c9636c9efb3ba3ec4363f0f71c117`。标准批与既有配对回执保留。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
