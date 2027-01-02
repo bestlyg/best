@@ -729,6 +729,10 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 第 **52** 题使用独立副本通过索引预检。逐条读回 **516/516** 条来源，核对引用、原文、说话者和时间。测试向量覆盖 **709/709** 个版本、共 **1,225** 块，未授权主体读取被拒绝，第二次同步新增嵌入调用 **0**。核验原生 MemOS OSS 检索分片的冻结题序、历史、出站查询和工作进程存储回执，确认 **1/1** 条同题对照可用。预检新增生成和远程辅助调用均为 **0**。在线控制器已启动，等待原辅助服务通过连通性探针，再按原协议执行候选索引、召回和原生作答。当前暂无新增有效配对。隔离目录 `ts-longmemeval-qwen202-position52-index.twqXdHdf` 中，`plan.json` SHA-256 为 `f19f6b4d22103259beb535bda35d742f13380461fc0a176783314007e073d73e`，`offline/verified.json` 为 `e111aed2b5e4df7d63b24013c574e470797566eda279b2e08ef5457b926874c8`，`native-preflight.json` 为 `397ad25744a0f807dd34875e101bb869d936c34b38f96941b10a9eded097ea8a`。
 
+统一预设 `1437923` 第 **95–105** 题已完成隔离索引预检。与先前归档快照逐项核对原 **93** 行，协议和已核验行一致。新增 **11** 份候选归档的原索引均有一条包含两次连接尝试的嵌入 `ConnectError`，召回模型调用 **0**。逐库核对画像游标、空索引、正文与数据库摘要，共 **5,439** 条来源、**1,991** 条派生版本。
+
+隔离副本逐条读回全部来源，使用测试向量为 **7,430** 个版本写入 **13,031** 个区间。**11/11** 份无权限读回探针为空，第二次同步未新增嵌入请求。冻结的 **11** 条原生 MemOS OSS 检索均独立核验题序、历史、出站查询及工作进程存储回执。预检新增生成及在线辅助调用均为 **0**。隔离控制器在等待原辅助服务，当前新批有效配对 **0/11**。目录 `ts-longmemeval-qwen202-index-recovery-95-105.FEGIEjsv` 中，`plan.json` SHA-256 为 `1f1cca9cdb5b0565187a057fedb5d6c281dea545fbeb1e498162c7c1823fbd59`，`offline/verified.json` 为 `bf03f7749167f4a1fb7655dd53a26e01fb485458147b0821641421448e3d4b34`，`native-preflight.json` 为 `ad51026947f62e8979c43597c765f47142bd0c0683b8687eb1cc7b48954d171a`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
@@ -1618,6 +1622,8 @@ InfBench 第 **24–30** 题的隔离原生检索及配对已结算。逐一核�
 
 InfBench 已对账前 **96/100** 个冻结位置，前 **95** 项进度与原生检索记录逐项一致。第 **96** 题原生 MemOS OSS 已写入 **60** 条来源，形成保留 **364** 份生成和 **998** 份辅助收件。该题已核验原生出站查询，召回只留下一个嵌入 `APIConnectionError`，交付为空，重排和作答调用均为 **0**。候选 TypeScript `274ff2e` 与原生 MemOS OSS 累计 **29/96** 对共同有效，F1 仍为 **31.01% 对 16.54%**，差 **+14.47** 个百分点。`ts-infbench-frozen-prefix96-reconciled.Q140e5oM/verified.json` SHA-256 为 `d00c124b609c2869801d1f1480537f7d763f12161d2d4c2d06b9d8110c8326d2`。
 
+第 **96** 题的隔离取证与配对控制器已通过预检，取证排在第 **94、95** 题之后。控制器绑定原题单、该题失败原件、原生 MemOS OSS 工作进程及共享限流。正式配对等待通过原生预检的检索，当前 **0/1** 对有效。目录 `ts-infbench-native-recovery-96.r3FeXY6x` 的 `plan.json` SHA-256 为 `ca37d6c5b01d75bcc79c116eaa13369b286fbb14c7994e796aefc2039acbdfe9`，`pairing/plan.json` 为 `edb57a23285142c12b07411b33937509c98b4acdb8a7536ddf94e47bb7e100f6`。
+
 #### 原生 MemOS 的 Neo4j 就绪检查
 
 复核第 **28、31–36** 题的原始失败收件。第 **28、31–35** 题的形成前后与召回后均通过当时的 Qdrant 检查，检索正文为空。第 **36** 题原本因形成读取超时排除。这批原始工作进程曾在 Neo4j 容器和监听均缺失时继续提供 API，而 Qdrant 仍可访问。
@@ -2037,6 +2043,12 @@ Search 对 TypeScript 失败保留已有的 `RuntimeError` 分类，并写入 `b
 累计 **3/50** 组、**18** 步共同有效。TypeScript `1437923` 和原生 BM25 的等组 PS 仍为 **53.33% 对 46.67%**，差 **+6.67** 个百分点。SR 均为 **66.67%**。复判生成调用 **0**。目录 `ts-search-qwen202-closed-prefix-after47.KJ81zEes` 的 `verified.json` SHA-256 为 `80dac0723fe2725fe07254b3e995717649440eabb0ae73c799a8df8e9af30a0e`，原生快照为 `abf00b6a0ea2237fb240148bdbd5df43faaa82b0f425b018a6ca7eb6cca6adc1`。
 
 隔离控制器已通过第 **48、50** 组候选补跑预检，复用已核验的 **15** 步原生 BM25。首次控制器在前一批尚未生成状态文件时退出。修复后，先核对前一批的实际进程身份，允许该进程完成冻结回执复核并发布状态。已核验续跑控制器在等待前批，题目、原生提示与裁判设置保持冻结。首次计划 `ts-search-qwen202-bridge-recovery-48-50.1Xbvm3v5/plan.json` SHA-256 为 `ed96e7459497013eef349c0b21f2b3b9e32b5f99f37f88e2007c958b0aa05c5d`。续跑计划 `ts-search-qwen202-bridge-recovery-48-50-v2.OATP0Pmr/plan.json` 为 `31628c55a562724c2b72b03c98c517242268865a9b58aecafd30af10de33b9d4`，两计划只有新隔离归档协议的摘要不同。
+
+#### Search 共享模型批次第 51 组复判
+
+第 **51** 组（原生 ID **1240**）的原生 BM25 **7/7** 步已用实际原生轨迹和官方裁判回放复判。前 **50** 组的冻结协议与评分行逐项一致。新组候选在 `ts_candidate.py:720` 记录 `RuntimeError`，辅助模型收件 **0**，原因待补跑核验。累计 **3/51** 组、**18** 步共同有效。TypeScript `1437923` 对原生 BM25 的等组 PS **53.33% 对 46.67%**（**+6.67** 个百分点），SR 均为 **66.67%**。此次复判未新增模型调用。
+
+第 **51** 组候选单臂恢复通过预检并已入队，复用本组 **7** 步原生 BM25，排在第 **48、50** 组补跑之后。复判目录 `ts-search-qwen202-closed-prefix-after50.niMLNyFg` 的 `verified.json` SHA-256 为 `fdad3b997d67a4c1f304ad5ddb8f950fb734ee8813c2bbcc95949b144e6e82c7`，`snapshot.json` 为 `f36cfb0f53a93264dad5bdd601ee7f4602b18e6e00210174798aa11ec2d7c921`。续跑目录 `ts-search-qwen202-bridge-recovery-51.hbEX0p6b` 的 `plan.json` 为 `a104a6e86dc63ed00db9a09bacf07a8e8cc965441f41bfe5e8dbc2ff079643e8`。
 
 #### Search 原生 BM25 超限臂续跑
 
@@ -3350,6 +3362,10 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 14 份库及正文已复制到隔离目录。续跑使用原冻结 TypeScript **`950d17e`**、Node **24.11.0**、`qwen38-27b@2.0.1`、原辅助服务清单、共享生成限流和评分入口 **`50091ca`**。按冻结顺序核对四份原生 MemOS OSS 分片，逐条绑定原生出站查询、写入及检索回执。恢复前保留原候选失败行、SQLite、正文和原生分片的摘要。隔离预检已逐条读回 **7,038** 条来源，验证 **14/14** 份无授权读回请求均为空。测试向量索引共写入 **9,750** 个版本的 **16,850** 个向量区间，第二次同步未发出嵌入请求。预检新增远端辅助和生成请求均为 **0**。真实续跑副本保留未索引状态，原辅助服务的目录探针仍返回 `ConnectError`。控制器在退避等待，通过原目录、嵌入和重排探针后才开始在线索引、召回和独立评分。当前暂无新增有效配对。
 
 恢复目录 `ts-longmemeval-qwen201-index-recovery.4BZgf6mc` 的 `plan.json` SHA-256 为 `4339d5f7e73a9a5c347a116ed39111cfa8f026cae286491e9d0e4d673555332e`，`offline/verified.json` 为 `8cfca982f54dff6a08e4c24bd4067d98ccebc0fad8d0a904c2456969429e6c6d`，`recover.py` 为 `adc96d0167454f38d15c55fb68e4c914337c9636c9efb3ba3ec4363f0f71c117`。标准批与既有配对回执保留。
+
+同一原冻结候选 `950d17e` 的第 **78–80** 题也已关闭候选归档。三个画像游标均到达最新版本，原索引均在嵌入连接失败后结束。新增隔离批与前 **14** 个恢复位置无重叠。原生 MemOS OSS 对照使用已核对出站查询和存储回执的原分片，继续沿用评分入口 `50091ca`。
+
+离线预检读回 **1,424** 条来源，用测试向量覆盖该批全部 **2,005** 个版本的 **3,518** 个分块。其中 **581** 个版本为派生记忆。**3/3** 份无权限读回探针均为空，第二次同步未发出嵌入请求。新增在线辅助及生成调用均为 **0**。恢复控制器已启动并等待原辅助服务，本批暂无新增有效配对。目录 `ts-longmemeval-qwen201-index-recovery-78-80.ajI7NfYo` 的 `plan.json` SHA-256 为 `4281eff53666e7b413fa55a872ba332741f683f6d19d33fbb5698cf7eb1c65e5`，`offline/verified.json` 为 `8af0f17f42320adb6e0902ee84ae6c16036b11851d4cd980bdc8c92c0866094a`。
 
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
