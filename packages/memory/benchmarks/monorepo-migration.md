@@ -737,6 +737,10 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 已启动隔离控制器，先等待原批明确记录第 **106** 题缺少有效候选归档，再等待原辅助服务就绪，随后按原冻结候选和判分协议续跑。目前无新分数。目录 `ts-longmemeval-qwen202-index-recovery-106.mKrIggZy` 的 `plan.json` SHA-256 为 `e1ee7e61b20c0e16420219b99f58a3a4b5a7e34f35b978c76a5bcb7a5a705bbb`，`offline/verified.json` 为 `f5e767c75e26785c7c8315328124d31fa2c6d2387e7be5d48f2b976d508ff10d`，`native-preflight.json` 为 `68c3e7d8c42794e248318325ecbf2239970532ac894a76d1607137181b970055`。
 
+统一预设 `1437923` 第 **107–109** 题的原归档均记录同一嵌入请求两次连接失败，召回调用为 **0**。前 **106** 条已封存归档逐项一致。三个隔离副本共包含 **1,415** 条来源和 **697** 条派生记忆。通过真实 TypeScript SDK 逐条读回来源，用测试向量为 **2,112** 个版本写入 **3,663** 个分块。**3/3** 份无授权读回均为空，再次同步新增嵌入调用 **0**。原生 MemOS OSS 的 **3/3** 条同题检索已核验题序、历史、出站查询与工作进程收件。预检新增生成和远程辅助调用均为 **0**。
+
+隔离控制器已入队，等待原批登记这三个位置的无效候选归档及原辅助服务就绪，再按原协议索引和配对。目录 `ts-longmemeval-qwen202-index-recovery-107-109.fZrwWruD` 中，`plan.json` SHA-256 为 `aabe87eb5385d1cfdb57f488598851e12d28fb6de2e2d8a8ac7654f6fe9f25a0`，`offline/verified.json` 为 `c1959a67d5fa4f47ff998bc33a97ecd16c22f05264fb68b76b2f73351aa6ab62`，`native-preflight.json` 为 `2f0edf6e0935bac4f81bdbf78e0960650b98aaf9c21100de87162897a5571606`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
