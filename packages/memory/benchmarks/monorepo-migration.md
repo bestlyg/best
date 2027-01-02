@@ -759,7 +759,11 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 第 **110–113** 题全部完成原生配对和独立复判。**4/4** 道共同有效，默认 SQLite FTS 和同批原生 MemOS OSS 均为 **4/4（100.00%）**，逐题同分。核验 **8** 份作答交换及 **16** 份生成响应，复判新增模型调用为 **0**。结果按这四份完整开发历史和独立候选配置统计。同目录 `native.json` 的 SHA-256 为 `50247e7fe2dbe9079b2a23a6faed157be9d9a06056b001e3474f5e68569a1e6d`，`native-verified.json` 为 `052a499be81e326d14a9544b75b5548027354ed3a9cd27cd4722de6d742b440b`。
 
-同一配置和预算已在另一份封存批次第 **95–105** 题启动复验，共 **11** 份互不重叠的公开开发历史。选题按既有隔离归档顺序，核对候选装配指纹与四题配置一致。控制器 `ts-longmemeval-qwen202-lexical-fallback-95-105.H6G0EqBm` 先执行零模型调用的回读和原生配对预检，再使用原模型与共享准入执行配对。
+同一配置和预算已在另一份封存批次第 **95–105** 题启动复验，共 **11** 份互不重叠的公开开发历史。选题按既有隔离归档顺序，核对候选装配指纹与四题配置一致。目录 `ts-longmemeval-qwen202-lexical-fallback-95-105.H6G0EqBm` 的 **11/11** 道已独立复判，全部共同有效。默认 SQLite FTS **10/11（90.91%）**，同批原生 MemOS OSS **8/11（72.73%）**，差 **+18.18** 个百分点（3 胜、7 平、1 负）。`native-verified.json` 的 SHA-256 为 `5440102ac7efaa5de59e0693fc8cbe56583542fc2b75069ab438ef221a4d1482`，`native-plan.json` 为 `5581589c188b04c513cb104b8a6fffb13421c7972bac7444607040d37706a0a3`。
+
+两批按冻结题序核对无重叠、候选装配相同、每对原生上下文及回执一致。合计 **15/15** 对共同有效，默认 SQLite FTS **14/15（93.33%）**，各题同批原生 MemOS OSS **12/15（80.00%）**，差 **+13.33** 个百分点（3 胜、11 平、1 负）。核验 **30** 份原生作答交换，汇总新增模型调用 **0**。目录 `ts-longmemeval-lexical-two-cohort-rollup.bdma588i/verified.json` 的 SHA-256 为 `397a368259cc90d6db27f16cdcff0f3e19cd00e529e074ad8c5b85935ad7d986`。
+
+按已经封存的第 **26–51、53–92、94** 题另开 **67** 份历史的复验，继续沿用同一 SQLite FTS 装配和预算。控制器 `ts-longmemeval-qwen202-lexical-fallback-closed67.WDWEkrkH` 已完成 **67/67** 份上下文和原生对照的离线预检及授权探针，开始原生作答。该批与前两个开发批次无重叠。目录中的 `verified.json` SHA-256 为 `add7f78a1528c506c97bcb98433795e90523af73ef51572e9d1971decc8af3d8`，`native-plan.json` 为 `c064c93a3a2bdef0308950248526412582de0fd6c0ebf34c5958a543ea45ebf5`。
 
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
@@ -2143,6 +2147,12 @@ Search 对 TypeScript 失败保留已有的 `RuntimeError` 分类，并写入 `b
 第 **56** 组的候选单臂补跑已通过原生协议和参考轨迹预检，等待第 **53** 组结束。候选沿用同一 SDK、原生提示、模型、裁判与共享限流，复用同题已核验的 **7** 步原生 BM25。预检新增生成调用 **0**，暂未取得候选成绩。
 
 目录 `ts-search-qwen202-closed-prefix-after55.0cktGuA3` 的 `verified.json` SHA-256 为 `b3676c7cc2e351b429d2134e7ee1317a95a74ebe10a1bc910ba1262499e3f8e9`，`snapshot.json` 为 `1e75e0d7b33f7d324584b33243a7be6ead4ad7fc9ff256136881cd5af511b993`。续跑目录 `ts-search-qwen202-bridge-recovery-56.1aspxscm` 的 `plan.json` 为 `11677274c2d8496915ec147326c1b6491c612acc355f2ddddc97d31b2155723c`。
+
+#### Search 第 57 至 60 组复判与候选续跑
+
+第 **57–60** 组的原生收件已独立复判，前 **56** 组原评分行和协议逐项一致。四组候选均在 `ts_candidate.py:720` 记录 `RuntimeError`，辅助收件均为 **0**。第 **57、58** 组的原生 BM25 分别在第 **1、2** 步用完 **35** 轮工具调用且无输出正文，原生回退结果分别为 **7,224,071** 和 **5,675,730** token，超过裁判容量。第 **59、60** 组原生 BM25 的 **8/8、6/6** 步均已复核。累计 **3/60** 组、**18** 步共同有效。TypeScript `1437923` 等组 PS **53.33% 对同批原生 BM25 46.67%**（**+6.67** 个百分点），两侧 SR 均为 **66.67%**。
+
+第 **59–60** 组按原生协议和固定轨迹通过候选单臂补跑预检，等待第 **55** 组候选恢复终态。随后只重答这两组的候选臂，复用 **14** 步已核验的原生 BM25。复判与预检新增模型调用均为 **0**。目录 `ts-search-qwen202-closed-prefix-after56.QWESc72L` 的 `verified.json` SHA-256 为 `4b874a91e83fcc6917200fd429245a4674f1cfab13acb13ce8204a75068aebef`，`snapshot.json` 为 `dca1075188f7328c4408ada48488d6f72ee4b43ca37a5c0e67a0014050798ab2`。续跑目录 `ts-search-qwen202-bridge-recovery-59-60.A02JX54x` 的 `plan.json` 为 `a1f6fb6115ac9b019c5e34c4afa420a3425ba1a4ced698de46527b82759fcee9`。
 
 #### Search 原生 BM25 超限臂续跑
 
