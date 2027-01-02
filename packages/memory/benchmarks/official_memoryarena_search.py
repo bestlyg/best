@@ -42,6 +42,7 @@ from browsecomp_search_index import BrowseCompSearchIndex, SHARD_PATHS, digest
 from memoryarena_backend import ArenaMemory, MEMORY_CONTEXT_OPEN, MEMORY_QUERY_SEPARATOR
 from official_memoryarena_math import UPSTREAM, native_memory_client, save, select_shard
 from prepare_memoryarena_search_panel import DATASET_SHA, NATIVE_SHA
+from ts_candidate import TsBridgeError
 
 
 TOKENIZER_SHA = "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4"
@@ -339,6 +340,19 @@ class SearchAnswerTooLong(ValueError):
     def __init__(self, index, tokens, raw_log):
         super().__init__("Native search answer exceeds the judge context window")
         self.evidence = {"step": index, "answer_tokens": tokens, "raw_log": str(raw_log), "sha256": digest(raw_log)}
+
+
+def search_arm_failure(error):
+    origin = extract_tb(error.__traceback__)[-1]
+    error_type = "RuntimeError" if isinstance(error, TsBridgeError) else type(error).__name__
+    result = {"error": error_type, "location": f"{Path(origin.filename).name}:{origin.lineno}"}
+    if isinstance(error, TsBridgeError):
+        result["bridge_failure"] = error.details
+    if isinstance(error, SearchAnswerTooLong):
+        result["oversize_answer"] = error.evidence
+    if (status := getattr(error, "status_code", None)) is not None:
+        result["http_status"] = status
+    return result
 
 
 def native_search_answer(result):
@@ -698,12 +712,7 @@ def run(args, selected, protocol):
                         if name != baseline:
                             result["recall_ms"] = memory.recall_ms
                 except Exception as error:
-                    origin = extract_tb(error.__traceback__)[-1]
-                    result = {"error": type(error).__name__, "location": f"{Path(origin.filename).name}:{origin.lineno}"}
-                    if isinstance(error, SearchAnswerTooLong):
-                        result["oversize_answer"] = error.evidence
-                    if (status := getattr(error, "status_code", None)) is not None:
-                        result["http_status"] = status
+                    result = search_arm_failure(error)
                     if gateway.last_rejection is not None:
                         result["gateway_rejection"] = gateway.last_rejection
                 if shared_manifest is not None and name != baseline:

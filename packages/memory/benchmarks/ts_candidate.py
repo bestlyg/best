@@ -560,6 +560,19 @@ class _TsConfigProxy:
     )
 
 
+class TsBridgeError(RuntimeError):
+    """A bridge failure with request provenance for evaluation receipts."""
+
+    def __init__(self, message: str, operation: str, stage: str, *,
+                 error_type: object = None, host_operation: object = None) -> None:
+        super().__init__(message)
+        self.details = {"operation": operation, "stage": stage}
+        if isinstance(error_type, str) and error_type.isidentifier():
+            self.details["error_type"] = error_type
+        if isinstance(host_operation, str) and all(part.isidentifier() for part in host_operation.split(".")):
+            self.details["host_operation"] = host_operation
+
+
 class TsBestMemoryApp:
     """兼容 Python BestMemory async context manager 的 TypeScript 引擎代理。"""
 
@@ -591,7 +604,7 @@ class TsBestMemoryApp:
         self._reader_error: str | None = None
         self._write_lock = asyncio.Lock()
         self._next_id = 1
-        self._pending: dict[int, asyncio.Future] = {}
+        self._pending: dict[int, tuple[str, asyncio.Future]] = {}
         self._events = _TsEventBus()
         self.engine = TsMemoryEngine(self._rpc, self._events)
         self.config = _TsConfigProxy()
@@ -726,12 +739,12 @@ class TsBestMemoryApp:
 
     async def _rpc(self, method: str, params: dict[str, object], *, proc=None):
         if self._reader_error is not None:
-            raise RuntimeError(self._reader_error)
+            raise TsBridgeError(self._reader_error, method, "transport")
         req_id = self._next_id
         self._next_id += 1
         loop = asyncio.get_running_loop()
         fut: asyncio.Future = loop.create_future()
-        self._pending[req_id] = fut
+        self._pending[req_id] = (method, fut)
         try:
             await self._send({"id": req_id, "method": method, "params": params}, proc=proc)
             return await fut
@@ -776,9 +789,9 @@ class TsBestMemoryApp:
     def _fail_pending(self, message: str) -> None:
         if self._reader_error is None:
             self._reader_error = message
-        for future in self._pending.values():
+        for method, future in self._pending.values():
             if not future.done():
-                future.set_exception(RuntimeError(self._reader_error))
+                future.set_exception(TsBridgeError(self._reader_error, method, "transport"))
         self._pending.clear()
 
     async def _read_loop(self) -> None:
@@ -818,15 +831,21 @@ class TsBestMemoryApp:
                     if request_id == 0:
                         message = "TS BestMemory bridge rejected a request frame"
                         break
-                    fut = self._pending.get(request_id)
-                    if fut is not None and not fut.done():
-                        if "error" in msg and msg["error"]:
-                            e = msg["error"]
-                            fut.set_exception(
-                                RuntimeError(f"TS BestMemory error ({e.get('type')}): {e.get('message')}")
-                            )
-                        else:
-                            fut.set_result(msg.get("result"))
+                    pending = self._pending.get(request_id)
+                    if pending is None:
+                        continue
+                    method, future = pending
+                    if future.done():
+                        continue
+                    if error := msg.get("error"):
+                        error_type, host_operation = error.get("type"), error.get("host_operation")
+                        stage = "host_callback" if host_operation is not None else "engine"
+                        future.set_exception(TsBridgeError(
+                            f"TS BestMemory error ({error_type}): {error.get('message')}",
+                            method, stage, error_type=error_type, host_operation=host_operation,
+                        ))
+                    else:
+                        future.set_result(msg.get("result"))
                 else:
                     raise ValueError("unrecognized bridge message")
         except Exception as error:

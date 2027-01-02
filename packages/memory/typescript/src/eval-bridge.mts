@@ -45,13 +45,20 @@ type RpcRequest = {
 type RpcResponse = {
   id: number;
   result?: unknown;
-  error?: { type: string; message: string };
+  error?: { type: string; message: string; host_operation?: string };
 };
+
+class HostCallbackError extends Error {
+  constructor(type: string, message: string, readonly operation: string) {
+    super(message);
+    this.name = type;
+  }
+}
 
 let nextHostCallId = 1;
 const pendingHostCalls = new Map<
   number,
-  { resolve: (value: unknown) => void; reject: (err: Error) => void }
+  { operation: string; resolve: (value: unknown) => void; reject: (err: Error) => void }
 >();
 
 const NL = String.fromCharCode(10);
@@ -66,7 +73,7 @@ function callHost(
 ): Promise<unknown> {
   const id = nextHostCallId++;
   return new Promise((resolve, reject) => {
-    pendingHostCalls.set(id, { resolve, reject });
+    pendingHostCalls.set(id, { operation: method, resolve, reject });
     sendLine({ host_call: id, method, params });
   });
 }
@@ -749,9 +756,7 @@ rl.on("line", (line) => {
     pendingHostCalls.delete(id);
     if (parsed.error) {
       const e = parsed.error as { type?: string; message?: string };
-      const err = new Error(e.message ?? "Host callback error");
-      err.name = e.type ?? "Error";
-      pending.reject(err);
+      pending.reject(new HostCallbackError(e.type ?? "Error", e.message ?? "Host callback error", pending.operation));
     } else {
       pending.resolve(parsed.result);
     }
@@ -770,6 +775,7 @@ rl.on("line", (line) => {
         error: {
           type: err instanceof Error ? err.name : "Error",
           message: err instanceof Error ? err.message : String(err),
+          ...(err instanceof HostCallbackError ? { host_operation: err.operation } : {}),
         },
       };
       sendLine(resp);

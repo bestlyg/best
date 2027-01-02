@@ -1996,6 +1996,12 @@ Search 的公开语料工具使用固定 E5 索引，同题对照使用原生 BM
 
 24 在同一冻结 TypeScript 桥接上用合成来源和模拟 HTTP 收件注入一次嵌入 `ConnectError`。新取证同时记录到嵌入阶段的 `ConnectError` 与召回阶段的 `ts_candidate.py:720` `RuntimeError`。桥接读取器始终存活，恢复模拟嵌入后在同一进程用同一查询重新召回原来源。真实网络和模型调用均为 **0**。故障注入复现了一种能产生历史记录的路径，历史七组的底层错误仍待实际补跑取证。`ts-search-bridge-transport-replay.XVQ9NJkV/verified.json` 的 SHA-256 为 `61c4ca0bfa1ed10e7bd5376b0fde3b853df524eddff192ccc80e03d2bfa90219`。
 
+#### Search 桥接失败的结构化回执
+
+Search 对 TypeScript 失败保留已有的 `RuntimeError` 分类，并写入 `bridge_failure`。该字段包含桥接操作和失败阶段。Node 引擎返回异常时可记录异常类型。宿主回调失败时还记录具体操作，例如 `embedding.embed_query`。帧解析失败和进程断开记为传输阶段，原始异常正文仅供调用侧诊断。
+
+真实 Node 24 离线回归在已完成索引的来源上注入宿主嵌入 `ConnectError`，核对 Search 归档标记为 `recall`、`host_callback` 和 `embedding.embed_query`。解除故障后在同一桥接进程召回原来源。另核对 Node 未知操作和损坏帧分别落入引擎与传输阶段。评估协议回归 **309** 项及 **54** 个子测试通过。Memory SDK 回归 **81** 项 TypeScript、**452** 项 Python／跨语言及 **79** 个子测试通过。故障注入新增在线模型调用 **0**。冻结批次中已存在的中断原因仍需通过原协议补跑取证。
+
 #### Search 共享模型批次第 45 组复判
 
 在 24 用冻结评估器 `bc17d2b` 独立核验 TypeScript `1437923` 和同批原生 BM25 的前 **45/110** 组。前 **14** 组的原始回执、题序及评估协议逐项一致。仍为 **3/45** 组、**18** 步共同有效，候选等组 PS **53.33%**、原生 BM25 **46.67%**（按未舍入分数差 **+6.67** 个百分点），两侧 SR 均为 **66.67%**。累计核验候选 **18** 步与原生 BM25 **260** 步，复判新增模型调用为 **0**。

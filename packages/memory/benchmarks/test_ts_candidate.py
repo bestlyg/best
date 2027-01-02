@@ -12,6 +12,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from httpx import ConnectError
+
 MEMORY_ROOT = Path(__file__).resolve().parents[1]
 if str(MEMORY_ROOT / "benchmarks") not in sys.path:
     sys.path.insert(0, str(MEMORY_ROOT / "benchmarks"))
@@ -23,8 +25,9 @@ from best_memory.ports import EmbeddingModel, PairScorer
 from formation_snapshot import formation_identity, freeze_sdk, restore_tree, snapshot_root, tree_digest
 from generation_gate import GenerationGate
 from local_evaluation import RecallArchive
+from official_memoryarena_search import search_arm_failure
 from replay_dialogue_composition import archived_misses
-from ts_candidate import TsBestMemoryApp
+from ts_candidate import TsBestMemoryApp, TsBridgeError
 
 
 class _FakeEmbeddingAndScorer(EmbeddingModel, PairScorer):
@@ -182,6 +185,46 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
             evidence = await app.engine.read_evidence(access, ref)
             self.assertEqual(evidence.text, content)
 
+    async def test_search_receipt_keeps_host_failure_provenance_without_the_message(self) -> None:
+        class IntermittentEmbedding(_FakeEmbeddingAndScorer):
+            unavailable = True
+
+            async def embed_query(self, query):
+                if self.unavailable:
+                    raise ConnectError("unrecorded fixture detail")
+                return (await self.embed([query]))[0]
+
+        embedding = IntermittentEmbedding()
+        space = SpaceRef("eval", "bridge-recovery")
+        access = AccessContext("eval", "user", frozenset({space}), frozenset({space}))
+        ref = SourceRef(space, "inline", "turn-1", "1")
+        source = Source(ref=ref, locator={}, speaker="user", occurred_at=None, text="Aurora release checklist")
+
+        async with TsBestMemoryApp(packages_root=MEMORY_ROOT.parent, embedding=embedding, model=_FakeModel()) as app:
+            await app.engine.observe(access, space, [source], wait_for=WaitFor.INDEXED)
+            try:
+                await app.engine.recall(access, "aurora release", budget=1000)
+            except TsBridgeError as error:
+                self.assertIn("unrecorded fixture detail", str(error))
+                receipt = search_arm_failure(error)
+            else:
+                self.fail("Expected the embedding failure to cross the bridge")
+            self.assertEqual(receipt["error"], "RuntimeError")
+            self.assertEqual(receipt["bridge_failure"], {
+                "operation": "recall", "stage": "host_callback", "error_type": "ConnectError",
+                "host_operation": "embedding.embed_query",
+            })
+            self.assertNotIn("unrecorded fixture detail", str(receipt))
+            embedding.unavailable = False
+            recovered = await app.engine.recall(access, "aurora release", budget=1000)
+            self.assertEqual([item.ref for item in recovered], [ref])
+
+            with self.assertRaises(TsBridgeError) as engine_error:
+                await app._rpc("fixture.unknown", {})
+            self.assertEqual(engine_error.exception.details, {
+                "operation": "fixture.unknown", "stage": "engine", "error_type": "Error",
+            })
+
     async def test_malformed_bridge_output_fails_pending_request_while_child_is_alive(self) -> None:
         spawn = asyncio.create_subprocess_exec
         script = (
@@ -208,9 +251,10 @@ class TsCandidateBridgeTests(unittest.IsolatedAsyncioTestCase):
                 self.subTest(output=output),
                 patch("ts_candidate.ensure_ts_built", return_value=("node", "bridge", "loader", None)),
                 patch("ts_candidate.asyncio.create_subprocess_exec", new=spawn_fixture),
-                self.assertRaisesRegex(RuntimeError, f"TS BestMemory bridge {failure}"),
+                self.assertRaisesRegex(TsBridgeError, f"TS BestMemory bridge {failure}") as raised,
             ):
                 await asyncio.wait_for(app.__aenter__(), timeout=2)
+            self.assertEqual(raised.exception.details, {"operation": "init", "stage": "transport"})
             self.assertIsNone(app._proc)
             self.assertFalse(app._pending)
 
