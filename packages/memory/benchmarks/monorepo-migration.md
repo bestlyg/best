@@ -741,6 +741,8 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 隔离控制器已入队，等待原批登记这三个位置的无效候选归档及原辅助服务就绪，再按原协议索引和配对。目录 `ts-longmemeval-qwen202-index-recovery-107-109.fZrwWruD` 中，`plan.json` SHA-256 为 `aabe87eb5385d1cfdb57f488598851e12d28fb6de2e2d8a8ac7654f6fe9f25a0`，`offline/verified.json` 为 `c1959a67d5fa4f47ff998bc33a97ecd16c22f05264fb68b76b2f73351aa6ab62`，`native-preflight.json` 为 `2f0edf6e0935bac4f81bdbf78e0960650b98aaf9c21100de87162897a5571606`。
 
+原批评分检查点已记录第 **106–109** 题全部缺少有效候选归档。前 **105** 个位置的检查点与续跑计划绑定的快照逐项一致。第 **107–109** 题的隔离控制器已核对排除记录，原辅助服务探针报告 `ConnectError`，已进入等待。原批检查点 SHA-256 为 `cbac2b27996cd98e9af40984f7546a2a260dd87faac31ab665991dddac2d71a6`，同一隔离目录的 `confirmed-original-exclusion.json` 为 `e574f96c5a796c8ec5c0350f5accc22404640fd0ed4d75f24f407fd997cb7fe9`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
@@ -1641,6 +1643,8 @@ InfBench 的前 **98/100** 个冻结位置已完成离线对账，前 **97** 条
 逐题查验 **69** 个原排除位置的形成回执。**59** 个位置已通过当时的形成后存储检查，但其形成归档含未核验的嵌入收件，包含第 **50–98** 题的 **49/49** 个位置。第 **98** 题的 **1,080** 份形成嵌入收件均记录 `APIConnectionError`。对这 **59** 个位置，只恢复召回仍无法通过原生配对的形成收件校验。另有 **3** 个位置形成未完整提交，余下 **7** 个位置需进一步验证形成的完整性。对账与形成复核新增模型调用 **0**。同目录 `formation-verification.json` 的 SHA-256 为 `e8ceeeb1f9610b986ebd4b01d5cf36b5cc78ac12fafa540cabbde7179e0940e1`。
 
 第 **98** 题的隔离取证和配对控制器已确认存活，依次等待第 **97** 题恢复终态及第 **98** 题可核验的隔离检索。计划绑定原生 MemOS OSS 工作进程、原题单、原提示、共享生成限流及原辅助模型，并沿用 **3,600** 秒形成客户端读取时限。目录 `ts-infbench-native-recovery-98.VfW4nFCv` 的 `plan.json` SHA-256 为 `eb7d46a22c7b87a5cdb230c1c7b5e2b9b23b8e1501dbe6829b18a91c044d2efd`，`pairing/plan.json` 为 `105f340d9935e931520cfa663f187b8f36e6f86c1735b3d9b8845df3ef6595ce`。
+
+第 **99** 题前置检索已落盘。原评分入口使用冻结公开开发题单、数据、共享准入和同一 TypeScript `274ff2e` 做离线预检。前 **98** 条检索和写入历史逐项一致。第 **99** 题写入 **32** 条来源，形成保留 **194** 份生成收件，**1,030** 份嵌入收件均为 `APIConnectionError`。召回的唯一嵌入请求同样连接失败，正文为空。原生预检判定 `unverified_model_receipt`，新增作答调用 **0**。目录 `ts-infbench-frozen-prefix99-native-preflight.xrtwn31g` 的 `verified-inputs.json` SHA-256 为 `cd8a4338c2d970e2adf14876f53313cf46f04bf9c33947055362b009c19f9cf3`，`retrieval.json` 为 `5ea2cfe7a9fb3d0dadaeddbbc3d9ac7805ee8e5dd63e6ddb43509136ee6a7143`。独立对账 `ts-infbench-frozen-prefix99-reconciled.21yxBhc4` 已启动，待原批登记第 **99** 题后逐项复核，原评分检查点保持 **98/100**。
 
 2027-01-02 复查相同辅助清单时，24、参考评估机和已知运维入口三处访问原模型目录均在 TCP 连接阶段收到拒绝。工作站能完成 TCP 握手，目录请求在返回 HTTP 响应前被关闭。运维入口上未发现与该端口匹配的本地监听，服务实际部署归属仍待确认。LongMemEval-S 后续索引和 LoCoMo 冻结阶段复放绑定同一份辅助清单，SHA-256 为 `dd5b35e1ba708788812592d0577262b0b6017b5f84b7041d98cc747b45cb2ea3`。
 
