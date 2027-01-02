@@ -20,6 +20,8 @@
 
 `cross_encoder.passages` 的最短片段门槛和前后扩展距离在两端均按 Unicode 码点计算。扩展限定在本次召回已提供的同一原文区间内。跨语言用例用汉字和补充平面字符覆盖门槛前后，直接对比两端交付的原文。TypeScript 召回回归同时核对 UTF-16 与码点引用。
 
+`long_source.passages` 的可用区间和原始来源长度同样按码点计算。TypeScript 的 `PassageChunk.sourceChars` 和传给 `passagesFromEvidence` 的原始长度使用码点，片段的 `startChar` 与 `endChar` 使用 UTF-16 坐标。SDK 回归同时覆盖完整来源和已摘录来源的长文门槛。
+
 内置内存和 SQLite 向量索引在授权空间没有索引分块时跳过查询向量编码。TypeScript 回归覆盖默认召回、配置召回、历史读取和评估桥接。增加可见索引后，查询使用原嵌入模型，服务错误沿用原错误回执。
 
 从仓库根目录运行以下命令。共享用例覆盖同一条来源在观察、记忆发布、文件读取和撤回前后的行为。单端用例侧重故障处理、授权和并发。

@@ -171,8 +171,8 @@ export class LongSourcePassageFilter implements PassageFilter {
         continue;
       const length =
         this.lengthBasis === "source"
-          ? Math.max(0, ...entry.chunks.map((c) => c.sourceChars ?? c.text.length))
-          : entry.chunks.reduce((s, c) => s + c.text.length, 0);
+          ? Math.max(0, ...entry.chunks.map((c) => c.sourceChars ?? codePointLength(c.text)))
+          : entry.chunks.reduce((total, chunk) => total + codePointLength(chunk.text), 0);
       if (length < this.minChars) continue;
       if (remaining > 0) {
         remaining--;
@@ -1241,6 +1241,7 @@ export class TransitionOverlapFilter implements PassageFilter {
   }
 }
 
+/** Build passages in source coordinates. Supplied full source lengths count Unicode code points. */
 export function passagesFromEvidence(
   items: readonly { ref: Ref; text: string; speaker: string; spans?: readonly TextSpan[] }[],
   sourceLengths?: ReadonlyMap<string, number>,
@@ -1250,7 +1251,7 @@ export function passagesFromEvidence(
     const key = refKey(item.ref);
     const projected = item.spans?.length ? item.spans : undefined;
     const spans = projected ?? [{ startChar: 0, endChar: item.text.length }];
-    const sourceChars = sourceLengths?.get(key) ?? (projected ? undefined : item.text.length);
+    const sourceChars = sourceLengths?.get(key) ?? (projected ? undefined : codePointLength(item.text));
     let textStart = 0;
     const chunks = spans.map((span) => {
       const textEnd = textStart + span.endChar - span.startChar;

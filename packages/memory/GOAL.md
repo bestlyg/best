@@ -366,6 +366,8 @@ FactCon 262K 多跳的 TypeScript 事实路径离线复核在 24 完成。固定
 
 ## 当前优先工作
 
+- TypeScript 的 `long_source.passages` 将可用区间和完整原文长度统一为 Unicode 码点，与 Python 的长文门槛对齐。用真实召回复现补充平面字符让短来源错误进入重排的问题，核验完整来源、摘录后的原文长度和授权收窄。在八份 MemoryAgentBench 与八份 LoCoMo 冻结开发历史只读盘点 **5,960** 条现行原文，统一预设 **4,096** 字的完整来源门槛判定逐条一致。盘点未运行召回或作答。[双端长度约定](../../docs/memory/parity.md#怎样验证) · [冻结来源回执](benchmarks/monorepo-migration.md#typescript-多阶段段落筛选的原文坐标)
+
 - TypeScript 的 `cross_encoder.passages` 按 Unicode 码点扩展段落，与 Python 对齐。真实召回回归覆盖扩展位置正好落在补充平面字符内、扩展受已获准原文区间限制、权限收窄和撤回。UTF-16 与码点引用均从原文重建验证。[双端段落回归](../../docs/memory/parity.md#怎样验证)
 
 - TypeScript 的内置内存和 SQLite 向量索引增加授权空间空索引检查。默认召回及配置管线在可确定授权空间没有分块时跳过查询向量编码。用不可用的模拟嵌入服务复现旧错误并核验修复，覆盖空库、仅其他空间有索引、历史读取及实际 Python 评估桥接。建立首个可见索引后，服务故障仍记录原桥接异常，服务恢复后同一实例成功召回。冻结在线评估按各自原提交继续执行。[空索引召回与权限回归](../../docs/memory/parity.md#怎样验证)

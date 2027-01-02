@@ -134,6 +134,7 @@ export interface PassageFeatures {
 
 export interface PassageChunk extends TextChunk {
   coversSource?: boolean;
+  /** Length of the original source in Unicode code points, when known. */
   sourceChars?: number;
   speaker?: string;
 }

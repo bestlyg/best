@@ -25,7 +25,7 @@ const SOURCE_INLINE_CONTENT_RE = new RegExp("^[ " + TAB + "]+[^ " + TAB + CR + N
 export const SPAN_SEPARATOR = NL + "…" + NL;
 
 export function codePointLength(text: string): number {
-  return Array.from(text).length;
+  return text.length - (text.match(/[\u{10000}-\u{10FFFF}]/gu)?.length ?? 0);
 }
 
 /** @internal Look up UTF-16 offsets for a source indexed in Unicode code points. */

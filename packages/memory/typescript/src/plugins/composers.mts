@@ -41,6 +41,7 @@ import type { SQLiteSemanticStore } from "../storage.mjs";
 import {
   SPAN_SEPARATOR,
   codePointBoundaries,
+  codePointLength,
   jsonObjectFields,
   mergeTextSpans,
   padTextSpan,
@@ -1434,7 +1435,7 @@ export class RecallPipeline {
     const resolved = await resolveEvidence(fused.map((c) => c.ref));
     const resolvedMap = new Map(resolved.map((e) => [refKey(e.ref), e]));
     const sourceLengths = new Map([...transient, ...resolved].map((item) =>
-      [refKey(item.ref), item.text.length] as const));
+      [refKey(item.ref), codePointLength(item.text)] as const));
     const wholeMatches = new Set<string>();
     if (this.options.preferWholeSourceMatches) {
       for (const channel of allChannels) {
@@ -1488,7 +1489,8 @@ export class RecallPipeline {
         for (const item of extra) {
           const key = refKey(item.ref);
           const score = scoreByKey.get(key)?.score ?? 0;
-          sourceLengths.set(key, item.text.length);
+          resolvedMap.set(key, item);
+          sourceLengths.set(key, codePointLength(item.text));
           items.push({ ...item, score });
         }
       }
@@ -1616,7 +1618,7 @@ export class RecallPipeline {
       // Never restore the full text of a source narrowed or rejected by a primary filter.
       const prior = beforeCompose.get(key);
       const projected = byKey.get(key);
-      const size = sourceLengths.get(key);
+      const size = (resolvedMap.get(key) ?? transientMap.get(key))?.text.length;
       if (size === undefined) return true;
       return [projected, prior].every((item) =>
         item && !item.spans?.length && !item.deliveryGroup?.length && item.text.length === size);
@@ -1630,7 +1632,7 @@ export class RecallPipeline {
       if (!current()) return delivered;
       additions = additions.filter((item) => approved.has(refKey(item.ref)));
     }
-    for (const item of additions) sourceLengths.set(refKey(item.ref), item.text.length);
+    for (const item of additions) sourceLengths.set(refKey(item.ref), codePointLength(item.text));
     additions = await applyFilters([
       ...(this.options.passageFilters ?? []), ...(compFilters ?? []),
       ...(this.options.deliveryFilters ?? []), ...(this.options.supplementFilters ?? []),

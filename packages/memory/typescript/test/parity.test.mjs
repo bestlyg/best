@@ -465,6 +465,7 @@ test("recall filters keep projected passages in original source coordinates", as
     endChar: firstSpan.endChar + middle.length + second.length,
   };
   const source = { ref, text, title: "", subject: "", speaker: "", score: 0, sources: [] };
+  const sourceChars = Array.from(text).length;
   const choose = (startChar, endChar) => new Map([[key, [{ startChar, endChar }]]]);
   const pipeline = new RecallPipeline({
     retrievers: [{
@@ -475,7 +476,7 @@ test("recall filters keep projected passages in original source coordinates", as
     passageFilters: [{
       async select(_query, entries) {
         assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.text), [first, second]);
-        assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.sourceChars), [text.length, text.length]);
+        assert.deepEqual(entries.get(key).chunks.map((chunk) => chunk.sourceChars), [sourceChars, sourceChars]);
         return choose(secondSpan.startChar + 11, secondSpan.startChar + 19);
       },
     }],
@@ -551,6 +552,48 @@ test("cross-encoder expands passages by Unicode characters within the offered so
         ref: new SourceRef(space, ref.connectionId, ref.sourceId, "2"), speaker: "user", withdrawn: true,
       }], { waitFor: "indexed" });
       assert.deepEqual(await engine.recall(access, "needle", 100), []);
+    });
+  }
+});
+
+test("long-source filtering counts Unicode characters in available and original source text", async (t) => {
+  const space = new SpaceRef("tenant", "long-source-length");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const short = new SourceRef(space, "inline", "short", "1");
+  const long = new SourceRef(space, "inline", "long", "1");
+  const sources = [
+    { ref: short, text: "🌱🌱🌱🌱", speaker: "user" },
+    { ref: long, text: "甲🌱乙📚丙丁", speaker: "user" },
+  ];
+  const firstTwoCharacters = [{ startChar: 0, endChar: 2, offsetUnit: "codePoint" }];
+  for (const [lengthBasis, spans, expectedText] of [
+    ["available", undefined, sources[1].text],
+    ["source", firstTwoCharacters, "甲🌱"],
+  ]) {
+    await t.test(lengthBasis, async () => {
+      const calls = [];
+      const delegate = {
+        async select(_query, entries) {
+          calls.push([...entries.values()].map(({ ref, chunks }) =>
+            [ref.sourceId, chunks.map(({ text, sourceChars }) => [text, sourceChars])]));
+          return null;
+        },
+      };
+      const recallPipeline = new RecallPipeline({
+        retrievers: [{
+          async retrieve() {
+            return sources.map(({ ref }) => ({ ref, score: 1, channel: "test", spans }));
+          },
+        }],
+        passageFilters: [new LongSourcePassageFilter({ minChars: 6, lengthBasis }, delegate)],
+      });
+      await using engine = await new MemoryEngine({ recallPipeline }).start();
+      await engine.observe(access, space, sources, { waitFor: "indexed" });
+      await engine.recall(access, "notes", 100);
+      assert.deepEqual(calls, [[[long.sourceId, [[expectedText, 6]]]]]);
+      const narrowed = await engine.recall(access, "notes", 100, { allowedRefs: [short] });
+      assert.deepEqual(narrowed.map(({ ref }) => ref), [short]);
+      assert.equal(calls.length, 1);
     });
   }
 });
