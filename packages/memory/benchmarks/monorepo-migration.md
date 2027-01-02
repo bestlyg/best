@@ -717,6 +717,10 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 第 **25** 题的单次诊断已结算。实际发出 **1** 次形成调用，按网关收件核验原模型响应，以 `stop` 结束并通过结构化解析。隔离库画像游标从 **343** 推进到 **345**，版本数从 **620** 增至 **655**。控制器按计划在下一次形成请求发出前截停，因此包装器记录 `RuntimeError`，底层为 `CapturedRequest`。该诊断未完成整份历史的形成、索引或评分。同一目录 `position-025/verified.json` 的 SHA-256 为 `c65dcd139c5fa537935b67434de1a3045399f80711f9bb28e18377dbcc45aad6`。
 
+24 从第 **25** 题已关闭的诊断库另起隔离续跑。SQLite、向量库和正文目录复制前后逐文件一致，起始画像游标为 **345**，落盘版本 **655**。使用原 TypeScript `1437923` 装配、模型及共享限流，后续形成请求恢复到 **2,048** token。实际首个请求在仅将上限还原为 **4,096** 后，摘要与上次截停的请求一致。诊断中的单次 **4,096** token 调用仍归属该续跑的形成历史。续跑已进入在线形成，索引和原生评分待完成。隔离目录 `ts-longmemeval-qwen202-position25-origin-cap.I2AtDT4E/plan.json` 的 SHA-256 为 `10faaf2567f7c184d44c7c5e8a670f8dbfc4eee8ab5ce2bd2982030236a341e6`。
+
+第 **25** 题的原生 MemOS OSS 检索已独立预检，核对原冻结题序、写入历史、实际出站查询、入模正文摘要、存储及模型收件，**1/1** 份原生对照交付通过。预检新增模型调用 **0**，尚无候选入模回执或可评分配对。目录 `ts-lme-position25-native-control-proof.65ukdtty/verified.json` 的 SHA-256 为 `688ee4a300f8558ef46ec05ed07b1a148969ad3b10565f67aa87db03daa4fdc3`。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
