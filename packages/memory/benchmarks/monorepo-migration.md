@@ -1644,7 +1644,11 @@ InfBench 的前 **98/100** 个冻结位置已完成离线对账，前 **97** 条
 
 第 **98** 题的隔离取证和配对控制器已确认存活，依次等待第 **97** 题恢复终态及第 **98** 题可核验的隔离检索。计划绑定原生 MemOS OSS 工作进程、原题单、原提示、共享生成限流及原辅助模型，并沿用 **3,600** 秒形成客户端读取时限。目录 `ts-infbench-native-recovery-98.VfW4nFCv` 的 `plan.json` SHA-256 为 `eb7d46a22c7b87a5cdb230c1c7b5e2b9b23b8e1501dbe6829b18a91c044d2efd`，`pairing/plan.json` 为 `105f340d9935e931520cfa663f187b8f36e6f86c1735b3d9b8845df3ef6595ce`。
 
-第 **99** 题前置检索已落盘。原评分入口使用冻结公开开发题单、数据、共享准入和同一 TypeScript `274ff2e` 做离线预检。前 **98** 条检索和写入历史逐项一致。第 **99** 题写入 **32** 条来源，形成保留 **194** 份生成收件，**1,030** 份嵌入收件均为 `APIConnectionError`。召回的唯一嵌入请求同样连接失败，正文为空。原生预检判定 `unverified_model_receipt`，新增作答调用 **0**。目录 `ts-infbench-frozen-prefix99-native-preflight.xrtwn31g` 的 `verified-inputs.json` SHA-256 为 `cd8a4338c2d970e2adf14876f53313cf46f04bf9c33947055362b009c19f9cf3`，`retrieval.json` 为 `5ea2cfe7a9fb3d0dadaeddbbc3d9ac7805ee8e5dd63e6ddb43509136ee6a7143`。独立对账 `ts-infbench-frozen-prefix99-reconciled.21yxBhc4` 已启动，待原批登记第 **99** 题后逐项复核，原评分检查点保持 **98/100**。
+第 **99** 题前置检索已落盘。原评分入口使用冻结公开开发题单、数据、共享准入和同一 TypeScript `274ff2e` 做离线预检。前 **98** 条检索和写入历史逐项一致。第 **99** 题写入 **32** 条来源，形成保留 **194** 份生成收件，**1,030** 份嵌入收件均为 `APIConnectionError`。召回的唯一嵌入请求同样连接失败，正文为空。原生预检判定 `unverified_model_receipt`，新增作答调用 **0**。目录 `ts-infbench-frozen-prefix99-native-preflight.xrtwn31g` 的 `verified-inputs.json` SHA-256 为 `cd8a4338c2d970e2adf14876f53313cf46f04bf9c33947055362b009c19f9cf3`，`retrieval.json` 为 `5ea2cfe7a9fb3d0dadaeddbbc3d9ac7805ee8e5dd63e6ddb43509136ee6a7143`。
+
+独立对账已核实原批第 **99** 题的排除记录，与前置检索的前 **99** 条记录、写入历史、工作进程契约及排除原因逐项一致。累计已核对 **99/100** 道题，**29/99** 对共同有效。TypeScript `274ff2e` 的官方 F1 为 **31.01%**，同批原生 MemOS OSS 为 **16.54%**，差 **+14.47** 个百分点（20 胜、0 平、9 负）。对账新增模型调用 **0**。目录 `ts-infbench-frozen-prefix99-reconciled.21yxBhc4` 的 `verified.json` SHA-256 为 `093b0833a84a21487724c8c642c8bffc93b949b10171bd5b7dab45cba2549648`，`progress-prefix99.json` 为 `ba4aa1761295cd61ae12211e7dfdfaf64d2548b559533017b8347ddd628c8d31`。
+
+第 **99** 题的隔离形成和配对控制器已启动，依次等待第 **98** 题恢复终态及第 **99** 题可核验的隔离检索。控制器锁定所有形成嵌入失败收件，并沿用原生 MemOS OSS 工作进程、原题单、原提示、共享生成限流及原辅助模型。目录 `ts-infbench-native-recovery-99.dCNsAXt5` 的 `plan.json` SHA-256 为 `27d448320963de97caa428909bf1959b6556b3c5035c4ab303f0c0ba24cc732f`，`pairing/plan.json` 为 `0e2ea258e21483dacf59af2cefe453905db757ab5e158f71456ce8b4d73fdf1b`。
 
 2027-01-02 复查相同辅助清单时，24、参考评估机和已知运维入口三处访问原模型目录均在 TCP 连接阶段收到拒绝。工作站能完成 TCP 握手，目录请求在返回 HTTP 响应前被关闭。运维入口上未发现与该端口匹配的本地监听，服务实际部署归属仍待确认。LongMemEval-S 后续索引和 LoCoMo 冻结阶段复放绑定同一份辅助清单，SHA-256 为 `dd5b35e1ba708788812592d0577262b0b6017b5f84b7041d98cc747b45cb2ea3`。
 
