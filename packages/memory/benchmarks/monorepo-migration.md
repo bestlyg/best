@@ -707,11 +707,15 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 **67** 份数据库与正文已封存于隔离目录，逐份核对库和正文摘要、处理器游标、空向量索引及同题原生 MemOS OSS 检索收件。合计 **32,841** 条来源、**12,963** 条派生记忆、**45,804** 个版本。离线预检已逐条读回 **32,841** 条来源，通过 **67/67** 份无权限取证探针，用测试向量为全部 **45,804** 个版本写入 **79,616** 个区间。各库二次同步新增嵌入请求均为 **0**，预检新增在线辅助及生成调用均为 **0**。真实续跑副本仍保留空索引，已进入原辅助服务就绪等待，最新探针记录 `ConnectError`。在线配对沿用原生提示、共享限流及判分协议，暂无新增有效配对。
 
+24 从恢复计划绑定的原辅助模型清单读取连接配置，解析成功，TCP 连接返回 `ECONNREFUSED`。探针发送 HTTP 请求和模型调用各 **0** 次。回执 `ts-qwen202-frozen-auxiliary-tcp.fiu1ajso/verified.json` 的 SHA-256 为 `f8adcbd4f761ddac368efc0764274a6e6e8ce09586eb405630003f4be36284d8`。
+
 第 **25、52** 题的画像游标分别为 **343/620**、**195/593**，均在嵌入索引前中止。用独立副本重启同一处理器，重建的首个未完成请求与各自原归档的末个形成请求摘要一致，离线核验在线调用 **0**。两题各按原 **2,048** token 上限再答一次。第 **25** 题再次到达上限并返回 `TruncatedJSONError`，版本和游标不变。第 **52** 题以 **73** 个输出 token 正常结束并成功解析，隔离库的版本数 **593→594**，画像游标 **195→197**。原始库摘要保持一致。
 
 隔离目录 `ts-longmemeval-qwen202-closed-index-recovery.BNkdvF67/plan.json` SHA-256 为 `ee1dc466944ee8dee841d832b58d8ce264a0c4d0681659381eb09650496074bb`。原归档快照为 `7d8a86eb6145efa5321018d39d107f863cf766c1fc837ce0da0da7409996d403`，原评分检查点为 `1c47fce5d9cbb16004777b0f31a774308a93b7e4dab84be3174992dedba15d9e`，完整离线回执 `offline/verified.json` 为 `3e2e58de635d2a992cce99732706c390921037344009c49282e0b3806ce56192`。既有队列与配对记录均保留。
 
 请求重建 `ts-longmemeval-qwen202-formation-request-proof.MshUwhsD/verified.json` SHA-256 为 `9fb4c10d520fa53c657f0ca9fe4e32a3fca092b558841773ba66ab8936f511ea`，原上限重答 `ts-longmemeval-qwen202-formation-original-replay.4rFtKJNw/verified.json` 为 `b5ecedf80b4a414853f1f98d7b3be3758800e56c52c65112418736640dd27fe4`。第 **52** 题从新隔离断点沿原 **2,048** token 继续形成。第 **25** 题只在独立诊断中将同一份形成请求的上限调为 **4,096**，没有更改原生提示和评分协议。续跑目录 `ts-longmemeval-qwen202-formation-continuation.c51IvQGq/plan.json` 为 `6a77eaf12fd5183a3cf30e85026dc12bd06a5001586e75a46eb78467f806ee60`。两题的原生评分仍待完成。
+
+第 **25** 题的单次诊断已结算。实际发出 **1** 次形成调用，按网关收件核验原模型响应，以 `stop` 结束并通过结构化解析。隔离库画像游标从 **343** 推进到 **345**，版本数从 **620** 增至 **655**。控制器按计划在下一次形成请求发出前截停，因此包装器记录 `RuntimeError`，底层为 `CapturedRequest`。该诊断未完成整份历史的形成、索引或评分。同一目录 `position-025/verified.json` 的 SHA-256 为 `c65dcd139c5fa537935b67434de1a3045399f80711f9bb28e18377dbcc45aad6`。
 
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
