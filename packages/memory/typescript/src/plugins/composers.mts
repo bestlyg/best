@@ -1031,13 +1031,48 @@ export class RemainderComposer implements EvidenceComposer {
 }
 
 export class DensityComposer implements EvidenceComposer {
+  private readonly rankK?: number;
+
+  constructor(options: { rankK?: number } = {}) {
+    this.rankK = options.rankK === undefined ? undefined : positive(options.rankK);
+  }
+
   async compose(request: RecallRequest, ranked: readonly Evidence[]) {
+    if (this.rankK !== undefined) return this.composeByRank(request, ranked, this.rankK);
     const ordered = [...ranked].sort(
       (a, b) =>
         b.score / Math.max(1, b.text.length) -
         a.score / Math.max(1, a.text.length),
     );
     return new BudgetComposer().compose(request, ordered);
+  }
+
+  private async composeByRank(request: RecallRequest, ranked: readonly Evidence[], rankK: number) {
+    const budget = new BudgetComposer();
+    const baseline = await budget.compose(request, ranked);
+    if (baseline.length === 0 || baseline.length === request.limit || baseline.length === ranked.length ||
+      ranked.some((item) => item.deliveryGroup?.length)) {
+      return baseline;
+    }
+
+    const first = baseline[0];
+    const remaining = request.budget - request.cost(first, 0);
+    if (remaining <= 0) return baseline;
+    const ranks = new Map(ranked.map((item, index) => [item, index]));
+    const value = (item: Evidence) => 1 / (rankK + ranks.get(item)! + 1);
+
+    // Estimate the larger share of remaining characters and item slots.
+    const rest = ranked.slice(ranks.get(first)! + 1).map((item) => ({
+      item,
+      density: value(item) / Math.max(remaining, request.cost(item, 1) * (request.limit - 1)),
+    }));
+    rest.sort((a, b) => b.density - a.density);
+    const proposed = await budget.compose(request, [first, ...rest.map(({ item }) => item)]);
+    const ordered = proposed.sort((a, b) => ranks.get(a)! - ranks.get(b)!);
+    const utility = (items: readonly Evidence[]) => items.reduce((sum, item) => sum + value(item), 0);
+    if (utility(ordered) <= utility(baseline)) return baseline;
+    const total = ordered.reduce((sum, item, index) => sum + request.cost(item, index), 0);
+    return total <= request.budget ? ordered : baseline;
   }
 }
 

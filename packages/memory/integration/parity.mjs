@@ -16,6 +16,7 @@ import {
   RelevantSectionFilter,
   SourceFallbackPassageFilter,
   MemoryRef,
+  PluginRuntime,
   RetainedNeighborComposer,
   SQLiteSemanticStore,
   SessionCohesionComposer,
@@ -97,6 +98,29 @@ const cohesion = new SessionCohesionComposer(
 );
 const flooded = input.floodOrder.map((id) => evs.find((e) => e.ref.sourceId === id));
 const cohesionIds = (await cohesion.compose(req, flooded)).map((e) => e.ref.sourceId);
+
+const densityRuntime = await new PluginRuntime(reg, [
+  { name: "density", pluginId: "density.compose", options: { rank_k: input.densityRankK } },
+]).start();
+const density = densityRuntime.get("density", "composer");
+const densityEvidence = input.densityRows.map(([text, score], index) => ({
+  ref: new SourceRef(space, "inline", `density-${index}`, "1"),
+  text, score, title: "", subject: "user", speaker: "user", sources: [],
+}));
+const densityCases = [
+  { rows: densityEvidence },
+  { rows: densityEvidence, overhead: (item, i) => Number(i === 1 && item === densityEvidence[3]) },
+  { rows: densityEvidence.map((item, i) => i === 3
+    ? { ...item, deliveryGroup: [item.ref, densityEvidence[4].ref] }
+    : item) },
+];
+const densityOutputs = [];
+for (const { rows, overhead } of densityCases) {
+  const densityRequest = createRecallRequest({ ...req, budget: 20, limit: 5, overhead });
+  const picks = await density.compose(densityRequest, rows);
+  densityOutputs.push(picks.map((item) => [item.ref.sourceId, item.score]));
+}
+await densityRuntime.close();
 
 const longEv = {
   ref: new SourceRef(space, "inline", "long", "1"),
@@ -277,6 +301,7 @@ console.log(
     registryMap,
     bm25Hits,
     cohesionIds,
+    densityOutputs,
     longHasNeedle,
     expansionGateTexts,
     features,

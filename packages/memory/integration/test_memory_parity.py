@@ -2,6 +2,7 @@
 
 import json
 import subprocess
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from best_memory import (
 )
 from best_memory.plugins.experience.composition import ActionExampleComposer
 from best_memory.plugins.facts.resolution import ExplicitCorrections, LatestEffective, LatestFactConfig
-from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig
+from best_memory.plugins.retrieval.composition import BudgetComposer, CompositionConfig, DensityComposer, DensityConfig
 from best_memory.plugins.retrieval.passages import (
     BeforeSectionFilter,
     BigramFeatures,
@@ -101,6 +102,8 @@ async def test_cross_language_registry_and_unified_v2_parity():
         "longText": long_text,
         "needle": "needle-11",
         "featureText": "Hello world 中文测试",
+        "densityRankK": 60,
+        "densityRows": [("z" * 22, 100), ("🚢" * 8, 10), ("b" * 12, 9), ("c" * 8, 8), ("d" * 4, 0)],
         "expansionGatePrefixes": [
             "needle " + character * (length - len("needle \n")) + "\n"
             for length in (139, 140)
@@ -174,6 +177,26 @@ async def test_cross_language_registry_and_unified_v2_parity():
             for e in await py_cohesion.compose(req, [evs[i] for i in flood_order])
         ]
         assert py_cohesion_ids == ts["cohesionIds"]
+
+        density = DensityComposer(DensityConfig(rank_k=payload["densityRankK"]))
+        density_evidence = tuple(
+            Evidence(SourceRef(space, "inline", f"density-{i}", "1"), text, "", "user", "user", None, score)
+            for i, (text, score) in enumerate(payload["densityRows"])
+        )
+        density_request = replace(req, budget=20, limit=5)
+        priced = replace(density_request, overhead=lambda item, i: int(i == 1 and item == density_evidence[3]))
+        grouped = (*density_evidence[:3], replace(density_evidence[3], delivery_group=(
+            density_evidence[3].ref, density_evidence[4].ref,
+        )), density_evidence[4])
+        expected = (
+            (density_request, density_evidence, (1, 3, 4)),
+            (priced, density_evidence, (1, 2)),
+            (density_request, grouped, (1, 2)),
+        )
+        for actual, (request, ranked, picks) in zip(ts["densityOutputs"], expected, strict=True):
+            composed = await density.compose(request, ranked)
+            assert composed == tuple(ranked[i] for i in picks)
+            assert actual == [[item.ref.source_id, item.score] for item in composed]
 
         # 4. LongSource + CrossEncoder + Linked passage filtering
         long_ref = SourceRef(space, "inline", "long", "1")

@@ -58,7 +58,7 @@
 | [`cross_encoder.rank`](./plugins/cross_encoder-rank) | `ranker` | ✓ | ✓ | partial |
 | [`cross_encoder.spans`](./plugins/cross_encoder-spans) | `span_selector` | ✓ | ✓ | partial |
 | [`curate.processor`](./plugins/curate-processor) | `processor` | ✓ | ✓ | partial |
-| [`density.compose`](./plugins/density-compose) | `composer` | ✓ | ✓ | partial |
+| [`density.compose`](./plugins/density-compose) | `composer` | ✓ | ✓ | [`test_memory_parity.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_parity.py) |
 | `dreaming.consolidate` | `processor` | — | ✓ | 单端 |
 | [`embedding.scorer`](./plugins/embedding-scorer) | `scorer` | ✓ | ✓ | partial |
 | [`episode.review`](./plugins/episode-review) | `reviewer` | ✓ | ✓ | [`test_memory_vfs.py`](https://github.com/bestlyg/best/blob/main/packages/memory/integration/test_memory_vfs.py) |

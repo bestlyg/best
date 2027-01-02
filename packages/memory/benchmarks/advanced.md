@@ -2400,6 +2400,8 @@ EventQA 的四道输入变化题来自同一份公开开发历史。逐题按实
 
 24 原件目录为 `$HOME/best-memory-eval/receipts/recall-rank-density-YWb76oAR`，两份对话报告的 SHA-256 为 `12d0527fedbd017c8c79be639a3a1c20f9eab651d625b35c1be54293afb1b751` 和 `cf25358d2d8a31e3e72e5f14e59524689be666897e7cb57b56731b721923fa63`。EventQA 和 FactCon 分别为 `0dfae4d3defdfa50dbe664a2e580f2b72d38cd318c8819288f4e7ea0dda9653b` 和 `b6e56bd89c28c0caa30f10362676f59495ca9a9cbb8f6cc1d844050636443a38`。19 条未交原话的事后归因为 `longmem-coverage-gap-6gYJe5IS/diagnosis.json`，SHA-256 为 `4cae2d299319ecb6202ecd1e037dee178b751df19c6663e31139cdfa8d297df5`。
 
+TypeScript 的 `density.compose` 已支持同一个 `rank_k` 选项。使用上述已冻结公开开发归档，24 按当时的授权范围、来源版本与格式费用重建候选，先核对历史 Python 组装的原文摘要及选中引用，再导出候选名次与逐条费用。Node 24 用仓库实际插件复放 LongMemEval-S **120/120**、LoCoMo **120/120**，两端选材和交付顺序逐项一致。双端回归另覆盖位置费用变化、首个超预算候选和原子组。离线复放新增模型调用 **0**，结果作为现有选配的双端验证。回执目录 `ts-ranked-density-frozen-replay.qEQ6jlKN` 中，`verified-export.json` SHA-256 为 `ed0889b23d3f510514ab75fec3df48b5cd4d657727a01d5a833814edd6dda808`，Node 复放 `local-proof.json` 为 `bff57c5216b438cfab813d3e6cce090794f52dbca769d52612a9c3cf4475912b`。
+
 ### 事实交付消融的同环境原生重答
 
 `48c346d` 直接从上述持久化回执与组装 TOML 重建两臂。选题只依据最终上下文摘要是否变化。三份 LongMemEval-S 开发历史完整复现原交付，其中两题改变上下文，两臂各先答一题。使用原生 OmniMemEval 提示、相同 Qwen 网关与采样、统一生成准入。保留画像事实和禁用事实交付均为 **2/2**，0 胜、0 负。一个回答正文发生变化，原生判分一致。四份答题提示及判分已离线复算，8/8 次生成响应通过核验，在线重答耗时 32.99 秒。

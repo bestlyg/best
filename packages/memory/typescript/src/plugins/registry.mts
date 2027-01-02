@@ -1730,7 +1730,7 @@ export function registerBuiltinPlugins(registry: PluginRegistry): PluginRegistry
     )
     .register(
       { pluginId: "density.compose", port: "composer", validate: passthrough },
-      () => new DensityComposer(),
+      (cfg) => new DensityComposer({ rankK: opt<number | undefined>(cfg, "rank_k", undefined) }),
     )
     .register(
       {
