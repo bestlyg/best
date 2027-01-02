@@ -3441,6 +3441,8 @@ LoCoMo 和 LongMemEval-S 的原生开发上下文归档已接通 `--candidate-js
 
 隔离预检逐条读回 **1,073** 条来源，用测试向量覆盖 **1,475** 个版本的 **2,475** 个分块。两个授权收窄探针均通过，重复同步新增嵌入调用为 **0**。预检生成及在线辅助调用均为 **0**。控制器须核对原批第 **81–82** 题的排除记录及原辅助服务就绪后才开始真实索引和配对。目录 `ts-longmemeval-qwen201-index-recovery-81-82.QkT1fQzA` 的 `plan.json` SHA-256 为 `9785e1c6cbfda6275620f16cee37628337f2c341e01aee1e9c2d4fe8afe7d789`，`offline/verified.json` 为 `c6517e96c406ffc85668aca43ec907c42d320f78404eb082457fbb5efe31f341`，冻结候选原快照为 `806626651e161e9a8e197b6c2171e5fb197529f1ca2cdc6ee687c555ef4a15a5`。
 
+原评分控制器已将第 **81、82** 题均登记为 `candidate_failed`。独立复核从原检查点绑定两条排除记录，核对候选提交、冻结开发题序、数据、共享限流和隔离预检回执。第 **82** 题排除收件的候选快照与隔离恢复所用快照逐字一致。核对新增模型调用 **0**。目录 `ts-longmemeval-qwen201-exclusions81-82.u8KYJHtM` 的 `verified.json` SHA-256 为 `c427694fa837fd3f09bf1694a1605292b863344f28dd8ba243df35b353bdde26`，所核对原检查点 SHA-256 为 `a0e6e9d3bff7f835e3600fd9e5420574b49f29a57afacb04d81db34edbae842a`。
+
 #### PersonaMem-v2 常驻事实交付回放与原生配对
 
 在 24 为上述 **22** 份真实 TypeScript 历史各复制两份 SQLite 与正文。用 Node v24.11.0、同一官方应用预设及 `assembleContext` 比较记忆层候选 `1366e2c` 和其父提交 `deedbc0`。21 份历史共有 **781** 个事实版本。两版交付的 **578** 条常驻事实，其正文、顺序及来源版本逐项一致。两版各有 **22/22** 份历史通过空授权范围与空引用名单检查。一次回放中的组装 P50 为 **73.24／74.30 毫秒**。复核目录 `ts-persona-fact-delivery-replay.ERnNh78q` 的 `verified.json` SHA-256 为 `b695496660cc08c979c9f238c6a8ee781b0cf376eccd3524ba8d2b9043996b10`。
