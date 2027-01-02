@@ -1650,6 +1650,8 @@ AI-Memory-Book 两种预算的四侧共同有效题为 **314/330**。在同一�
 
 回执 `ts-locomo-source-vector-native.n3cFM8Oj/plan.json` 的 SHA-256 为 `368144ecfbe7e7973a67b8c09ecc2668c5e9c4310db51faf3701e89370e99cc2`，`contexts.json` 为 `fc4a57bc66656abe1495ce5cc0fcc4b61d8dd8bcedee57b853fcfe678fca9b8e`，`source-coverage-audit.json` 为 `4ae82272bdcd770f062893ac14a305300440351033cf1d032cb67ba32c60a683`。预检及覆盖复核新增模型调用均为 **0**。
 
+冻结题序的前 **10/80** 道题已独立复判，四份历史分别贡献 **2、1、3、4** 道，**10/10** 道三侧共同有效。末条替换 **9/10**，原 TypeScript `1437923` 和发布预算 AI-Memory-Book 均为 **8/10**。末条替换相对两侧均领先 **10.00** 个百分点，相对原候选 **1 胜、9 平、0 负**，对 AI-Memory-Book **2 胜、7 平、1 负**。独立核对 **30** 份原生作答交换，新增模型调用 **0**。回执 `ts-locomo-source-vector-native-prefix10.OQUynz4N/verified.json` 的 SHA-256 为 `7447dadfc155727f8c97f5de21d44e93eb442b7f4c86fd721136e70bf380613a`，同目录 `native-prefix.json` 为 `1066f383353c67e5fbe36cd0cd632429a32b7501d7e2f56e04481fce053d50c5`。该结果是原生评分在途快照。
+
 #### 邻句历史选配与当前原生对照
 
 按 `conv-26` 和 `conv-43` 的冻结题序，对齐历史原交付、只删末条、补邻句三臂，以及当前 TypeScript `1437923` 和原生 AI-Memory-Book。复核两批的原生模板、模型、**8,192 / 512** token 上限、思考开关、共享准入和实际请求及判分收件。历史原交付与当前统一预设的实际正文逐题不同，因此两种装配各保留自己的成绩。已独立核验 **1,605** 份有效作答交互，新增模型调用 **0**。
