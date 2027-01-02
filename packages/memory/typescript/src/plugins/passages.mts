@@ -996,8 +996,13 @@ export class CrossEncoderPassageFilter implements PassageFilter {
           .get(key)
           ?.chunks.find((p) => p.startChar <= start && end <= p.endChar);
         if (parent) {
-          start = Math.max(parent.startChar, start - this.expandBeforeChars);
-          end = Math.min(parent.endChar, end + this.expandAfterChars);
+          const startOffset = start - parent.startChar;
+          const endOffset = end - parent.startChar;
+          // Each code point occupies at most two UTF-16 units. Read only the neighboring text needed for expansion.
+          const left = parent.text.slice(Math.max(0, startOffset - 2 * this.expandBeforeChars), startOffset);
+          const right = parent.text.slice(endOffset, endOffset + 2 * this.expandAfterChars);
+          start -= Array.from(left).slice(-this.expandBeforeChars).join("").length;
+          end += Array.from(right).slice(0, this.expandAfterChars).join("").length;
         }
       }
       const list = chosen.get(key) ?? [];

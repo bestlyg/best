@@ -165,7 +165,7 @@ const longHasNeedle =
   );
 
 const expansionGate = new CrossEncoderPassageFilter(
-  { maxPairs: 2, maxPassages: 1, expandAfterChars: 5, expandMinUnitChars: 140 },
+  { maxPairs: 2, maxPassages: 1, expandAfterChars: 6, expandMinUnitChars: 140 },
   {
     async score(_query, texts) {
       return texts.map((text) => text.includes("needle") ? 0.95 : 0.1);
@@ -180,7 +180,7 @@ const expansionOther = {
 };
 const expansionGateTexts = [];
 for (const prefix of input.expansionGatePrefixes) {
-  const text = prefix + "Notes";
+  const text = prefix + "Notes🌱 tail";
   const selected = await expansionGate.select(
     "needle", passagesFromEvidence([{ ...longEv, text }, expansionOther]),
   );

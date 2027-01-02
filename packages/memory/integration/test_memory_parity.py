@@ -236,7 +236,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
 
         expansion_gate = CrossEncoderPassageFilter(
             CrossEncoderPassageConfig(
-                max_pairs=2, max_passages=1, expand_after_chars=5, expand_min_unit_chars=140,
+                max_pairs=2, max_passages=1, expand_after_chars=6, expand_min_unit_chars=140,
             ),
             _NeedleScorer("needle"),
             BeforeSectionFilter(SectionBoundary("Notes")),
@@ -244,7 +244,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
         expansion_other_ref = SourceRef(space, "inline", "other", "1")
         expansion_texts = []
         for prefix in payload["expansionGatePrefixes"]:
-            body = prefix + "Notes"
+            body = prefix + "Notes🌱 tail"
             selected = await expansion_gate.select("needle", {
                 long_ref: (TextChunk(0, len(body), body),),
                 expansion_other_ref: (TextChunk(0, 200, "x" * 200),),
@@ -252,7 +252,7 @@ async def test_cross_language_registry_and_unified_v2_parity():
             spans = selected[long_ref]
             expansion_texts.append("".join(body[span.start_char:span.end_char] for span in spans))
         prefixes = payload["expansionGatePrefixes"]
-        assert expansion_texts == [prefixes[0], prefixes[1], prefixes[2] + "Notes", prefixes[3] + "Notes"]
+        assert expansion_texts == [prefixes[0], prefixes[1], prefixes[2] + "Notes🌱", prefixes[3] + "Notes🌱"]
         assert expansion_texts == ts["expansionGateTexts"]
 
         # 5. Features & section / JSON filters

@@ -502,6 +502,59 @@ test("recall filters keep projected passages in original source coordinates", as
   await assert.rejects(crossesGap.run(request, async () => [source]), /unavailable source range/);
 });
 
+test("cross-encoder expands passages by Unicode characters within the offered source range", async (t) => {
+  const space = new SpaceRef("tenant", "passage-expansion");
+  const access = new AccessContext("tenant", "user", [space], [space]);
+  const ref = new SourceRef(space, "inline", "receipt", "1");
+  const key = refKey(ref);
+  const text = "Outside🧾 甲🌱needle📚乙 unoffered material. Secondary passage.";
+  const spanOf = (part) => {
+    const startChar = text.indexOf(part);
+    return { startChar, endChar: startChar + part.length };
+  };
+  const candidateFilter = {
+    async select() {
+      return new Map([[key, [spanOf("needle"), spanOf("Secondary passage.")]]]);
+    },
+  };
+  const scorer = {
+    async score(_query, passages) {
+      assert.deepEqual(passages, ["needle", "Secondary passage."]);
+      return [1, 0];
+    },
+  };
+  for (const [padding, expected] of [[1, "🌱needle📚"], [2, "甲🌱needle📚乙"], [20, "甲🌱needle📚乙"]]) {
+    await t.test(`expand ${padding} characters`, async () => {
+      const recallPipeline = new RecallPipeline({
+        retrievers: [{
+          async retrieve() {
+            return [{ ref, score: 1, channel: "test", spans: [
+              spanOf("甲🌱needle📚乙"), spanOf("Secondary passage."),
+            ] }];
+          },
+        }],
+        passageFilters: [new CrossEncoderPassageFilter({
+          maxPairs: 2, maxPassages: 1, expandBeforeChars: padding, expandAfterChars: padding,
+        }, scorer, candidateFilter)],
+      });
+      await using engine = await new MemoryEngine({ recallPipeline }).start();
+      await engine.observe(access, space, [{ ref, text, speaker: "user" }], { waitFor: "indexed" });
+      const [native] = await engine.recall(access, "needle", 100);
+      assert.equal(native.text, expected);
+      assert.deepEqual(native.spans, [spanOf(expected)]);
+      const [portable] = await engine.recall(access, "needle", 100, { spanOffsets: "codePoint" });
+      const startChar = Array.from(text.slice(0, spanOf(expected).startChar)).length;
+      assert.equal(portable.text, expected);
+      assert.deepEqual(portable.spans, [{ startChar, endChar: startChar + Array.from(expected).length }]);
+      assert.deepEqual(await engine.recall(access.narrow([]), "needle", 100), []);
+      await engine.observe(access, space, [{
+        ref: new SourceRef(space, ref.connectionId, ref.sourceId, "2"), speaker: "user", withdrawn: true,
+      }], { waitFor: "indexed" });
+      assert.deepEqual(await engine.recall(access, "needle", 100), []);
+    });
+  }
+});
+
 test("recall can keep an affordable whole-source match alongside oversized and passage-only matches", async () => {
   const space = new SpaceRef("tenant", "whole-match");
   const access = new AccessContext("tenant", "user", [space], [space]);

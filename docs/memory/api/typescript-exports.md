@@ -158,7 +158,7 @@
 | `ModelEvidenceRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1518) |
 | `ModelFactReviewer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/facts.mts#L141) |
 | `ModelOutputLimitError` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L27) |
-| `ModelPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1020) |
+| `ModelPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1021) |
 | `ModelPlanner` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L312) |
 | `ModelQueryRetriever` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L957) |
 | `ModelReviewer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/formation.mts#L37) |
@@ -260,9 +260,9 @@
 | `SessionCohesionOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L623) |
 | `SessionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L442) |
 | `SessionCrossEncoderRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1466) |
-| `SessionOrderedFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1150) |
+| `SessionOrderedFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1151) |
 | `SlidingTextChunker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/chunking.mts#L29) |
-| `SourceFallbackPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1266) |
+| `SourceFallbackPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1267) |
 | `SourceLineageExpander` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1610) |
 | `SourceProjectionComposer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/composers.mts#L322) |
 | `SourceProjectionRanker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L1220) |
@@ -280,12 +280,12 @@
 | `SummaryIndexRenderer` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/views.mts#L207) |
 | `SummaryInputBudgetError` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/consolidation.mts#L25) |
 | `SupportSelector` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/ports.mts#L289) |
-| `SupportingPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1075) |
+| `SupportingPassageFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1076) |
 | `TermFeatures` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L216) |
 | `TermWindowLocator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/retrieval-base.mts#L104) |
 | `Timestamp` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L9) |
 | `TraceOptions` | `type` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/experience.mts#L87) |
-| `TransitionOverlapFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1208) |
+| `TransitionOverlapFilter` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1209) |
 | `TreeConsolidator` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/common.mts#L96) |
 | `TruncatedJSONError` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/openai.mts#L16) |
 | `TruncatedTextError` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/openai.mts#L17) |
@@ -327,7 +327,7 @@
 | `normalizeSpeaker` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/formation.mts#L414) |
 | `objectKey` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L81) |
 | `opt` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/common.mts#L23) |
-| `passagesFromEvidence` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1243) |
+| `passagesFromEvidence` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/plugins/passages.mts#L1244) |
 | `positive` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/models.mts#L23) |
 | `qwen38Config` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/presets.mts#L29) |
 | `readActionStep` | `value` | [源码](https://github.com/bestlyg/best/blob/main/packages/memory/typescript/src/experience.mts#L196) |
