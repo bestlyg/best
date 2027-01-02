@@ -1620,6 +1620,8 @@ AI-Memory-Book 两种预算的四侧共同有效题为 **314/330**。在同一�
 
 前缀回执 `ts-locomo-aimemorybook-remaining-prefix-audit.1YCtZ850/conv-42/prefix-050/verified.json` 的 SHA-256 为 `437e7ad84762d89126f85812c2e546e4612cc3d385d487929bc58a02aad62bd0`，`native-prefix.json` 为 `46e47fde4b8bbda55f75419b30d97f380f23b795d6663798c6e0d084c0de4b61`。跨历史核查 `ts-locomo-book-rollup694.HAwogiGk/verified.json` 为 `a44c6e26d08d31c3bfc427f7170a88eea0ebefc2efea27bdf20c15c4d4223ed6`。
 
+`conv-42` 的前 **75/199** 道已独立复判，前 **25** 和 **50** 道已冻结的评分行逐项一致。**73** 对共同有效，TypeScript `1437923` **61/73（83.56%）**，原生 AI-Memory-Book **65/73（89.04%）**，差 **−5.48** 个百分点（1 胜、67 平、5 负）。与 MemOS OSS 对齐得 **67** 道三侧共同有效题，候选 **55/67**、AI-Memory-Book **59/67**、MemOS OSS **55/67**。核验 **148** 份原生作答交换和 **75** 份候选复用，独立复判新增模型调用 **0**。回执 `ts-locomo-aimemorybook-remaining-prefix-audit.1YCtZ850/conv-42/prefix-075/verified.json` 的 SHA-256 为 `f4d8119eb61b161379567fa3e2a64646da791aee8c7944ade189164d07549e00`。
+
 #### 漏交原话的 BM25 召回复放
 
 在 24 用 TypeScript `1437923` 的 `lexical.bm25` 插件复放 **1,307/1,307** 道冻结公开开发题。每份历史使用隔离的存储副本和原授权范围。逐题核对冻结问题正文与公开数据，沿用原 `search` 插件选项和每路 **640** 个候选的请求上限，档案中的 SQLite 摘要在复放前后逐份一致。先写入完整词法名次和问题摘要，再用来源标注与既有交付对账。新增模型调用 **0**。
@@ -1661,6 +1663,8 @@ AI-Memory-Book 两种预算的四侧共同有效题为 **314/330**。在同一�
 冻结题序的前 **10/80** 道题已独立复判，四份历史分别贡献 **2、1、3、4** 道，**10/10** 道三侧共同有效。末条替换 **9/10**，原 TypeScript `1437923` 和发布预算 AI-Memory-Book 均为 **8/10**。末条替换相对两侧均领先 **10.00** 个百分点，相对原候选 **1 胜、9 平、0 负**，对 AI-Memory-Book **2 胜、7 平、1 负**。独立核对 **30** 份原生作答交换，新增模型调用 **0**。回执 `ts-locomo-source-vector-native-prefix10.OQUynz4N/verified.json` 的 SHA-256 为 `7447dadfc155727f8c97f5de21d44e93eb442b7f4c86fd721136e70bf380613a`，同目录 `native-prefix.json` 为 `1066f383353c67e5fbe36cd0cd632429a32b7501d7e2f56e04481fce053d50c5`。该结果是原生评分在途快照。
 
 前 **20/80** 道题已独立复判，**20/20** 道三侧共同有效。末条替换 **19/20**，原候选 **18/20**，发布预算 AI-Memory-Book **17/20**。末条替换相对原候选 **+5.00** 个百分点（1 胜、19 平、0 负），相对原生对照 **+10.00** 个百分点（3 胜、16 平、1 负）。前 **10** 道收件逐项一致，独立复核全部 **60** 份原生作答交换，新增模型调用 **0**。回执 `ts-locomo-source-vector-native-prefix20.8Z6dZvwZ/verified.json` 的 SHA-256 为 `b201eb0ba1d1ae306345a71a1b1efd25bad7fd3080d7981252d22a2c61ea32ad`，同目录 `native-prefix.json` 为 `07896091d038779340336bccdd8ebc522a4a2736f9a094cf3adcf039bf214fe8`。
+
+前 **30/80** 道题已独立复判，前 **20** 道原收件逐项一致。四份历史合计 **29** 道三侧共同有效，末条替换 **27/29（93.10%）**，原候选 **26/29（89.66%）**，发布预算 AI-Memory-Book **23/29（79.31%）**。末条替换相对原候选 **+3.45** 个百分点（1 胜、28 平、0 负），相对原生对照 **+13.79** 个百分点。独立核验 **90** 份原生作答交换和 **30** 份原生对照复用，新增模型调用 **0**。回执 `ts-locomo-source-vector-native-prefix30.9EuJLqK2/verified.json` 的 SHA-256 为 `1a6e63d37cb3ab68c801ed4b3d6f7801556dbb9e5c2cbb24c17ee356d057de5f`，同目录 `native-prefix.json` 为 `580b216896f0b7458f17fcb6ac88af8f34b00f0303738c2259ff065e0fbc5016`。
 
 #### 邻句历史选配与当前原生对照
 

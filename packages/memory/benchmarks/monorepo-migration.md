@@ -2056,6 +2056,12 @@ Search 对 TypeScript 失败保留已有的 `RuntimeError` 分类，并写入 `b
 
 第 **51** 组候选单臂恢复通过预检并已入队，复用本组 **7** 步原生 BM25，排在第 **48、50** 组补跑之后。复判目录 `ts-search-qwen202-closed-prefix-after50.niMLNyFg` 的 `verified.json` SHA-256 为 `fdad3b997d67a4c1f304ad5ddb8f950fb734ee8813c2bbcc95949b144e6e82c7`，`snapshot.json` 为 `f36cfb0f53a93264dad5bdd601ee7f4602b18e6e00210174798aa11ec2d7c921`。续跑目录 `ts-search-qwen202-bridge-recovery-51.hbEX0p6b` 的 `plan.json` 为 `a104a6e86dc63ed00db9a09bacf07a8e8cc965441f41bfe5e8dbc2ff079643e8`。
 
+#### Search 第 52 组复判与两组 BM25 续跑
+
+第 **52** 组（原生 ID **1196**）的双臂收件已独立复核，前 **51** 组的冻结协议与原评分行逐项一致。TypeScript `1437923` 候选在 `ts_candidate.py:720` 记录 `RuntimeError`，辅助收件 **0**。原生 BM25 第三步用满 **35** 轮工具调用，没有正文。原生提取器回退到 **3,749,732** token 的轨迹文本，超过裁判容量。累计 **3/52** 组、**18** 步共同有效，等组 PS **53.33% 对 46.67%**（**+6.67** 个百分点），SR 均为 **66.67%**。回执 `ts-search-qwen202-closed-prefix-after51.4xSu591y/verified.json` SHA-256 为 `1f7598172543edc98b711122b15b88b5ff6078897580736e3d7d7cec59afd66f`，`snapshot.json` 为 `35f6047c509c1f745d497f92b86441b02391e811020b2495e41bba358071fa05`。
+
+冻结第 **49、52** 组所有原生 BM25 失败前缀，离线重建 **3** 个子题的 **74** 次模型响应及原生记忆写入。第 **49** 组（原生 ID **130**）复用首步，第 **52** 组复用前两步。两组失败步的 **70** 个响应皆为工具调用，其中 **43** 次重复。两组均通过原失败步前的原生重放预检，预检与复判新增模型调用 **0**。随后在隔离目录续跑两组的对照侧，沿用原任务、原生提示、模型、共享限流和裁判，保留两组的候选失败收件。控制器已进入 `resuming_native_bm25`，待原生收件独立复判。前缀核验 `ts-search-qwen202-bm25-overflow49-52-prefix.RujtUIYQ/verified.json` SHA-256 为 `35ed1466b1e16f011be5d0c2f0bdf1161dd6d9018f2cc2647f4f39ecc696e028`。恢复目录 `ts-search-qwen202-native-bm25-resume49-52.DP1HZq05` 的 `plan.json` 为 `89450c6fde3fdc335c97c6430003dca47d48a2abc87dfab658b4b48c417235ed`，`offline-verified.json` 为 `1b5da6b9cf9ebb0fff5e798fbee32d26aaed8d4fe8bdda4d8a21362012af43e0`。
+
 #### Search 原生 BM25 超限臂续跑
 
 冻结第 **15–45** 组中全部原生 BM25 超限臂，共 **7** 组。先用已有前缀核验从原生目录重建各组 BM25 历史，按冻结题序复用 **10** 个子题和实际工具结果，完整复原每个前缀的原生请求、历史写入与原中断位置。初次离线演练的 JSON 对象键排序改变了三组写入记忆时的工具轨迹文本。修正后按原日志的键顺序落盘，**7/7** 组离线演练到达原失败步，生成和在线辅助调用为 **0**。
