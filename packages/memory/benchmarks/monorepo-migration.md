@@ -725,6 +725,8 @@ Counterparts Conan 的原生复判扩展至 **300/330** 道。前 **270** 道的
 
 已将该形成库与同题原生 MemOS OSS 检索一起锁定到独立索引续跑。计划 `ts-longmemeval-qwen202-position25-index.N0vLqf4e/plan.json` 的 SHA-256 为 `a85edf71d3d4239ce23bf0576d88b780977d5b7dda21e473fe3e44b3e1b9bf60`。离线预检逐字读回 **477** 条来源，以测试向量核验 **714** 个版本、**1,220** 个分块，授权收窄探针通过，二次同步新增嵌入为 **0**。离线预检的在线辅助及生成调用均为 **0**，`offline/verified.json` SHA-256 为 `4c04d2e66f005efbc36295a0585a72c099a8a27ea46952dbbab9a0373eafb652`。在线索引控制器因 `ConnectError` 等待原辅助服务。该形成库继承一次 **4,096** token 诊断响应，后续配对沿用原生提示、共享限流与官方判分，结果单列。
 
+第 **52** 题从原上限重答的隔离断点完成画像形成。续跑 **165** 次请求均使用 **2,048** token，**158** 次响应通过模型身份核验。数据库完整性检查通过，**516** 条来源与 **193** 条派生版本合计 **709** 个版本，画像游标到 **709**。续跑根目录 `ts-longmemeval-qwen202-formation-continuation.c51IvQGq/verified.json` 的 SHA-256 为 `15859b5ceb70fedd2596325ec6a7345a9b45a9a7a3224be6cf1bd5861ede7341`，同目录 `position-052/verified.json` 为 `3aa50125ade136781689582e7e4a691f88a0cc7997a2293ad804e0d84e3ab4b6`。形成归档 SQLite 为 `21ebd6fd588e58c096a273535998eba71b71c727b8ce1985a77dbb45aa3d26be`，索引和原生配对仍待完成。
+
 ### DBBench 151 题单套统一候选 v2 严格重放结算（2026-12-25，151/151 共同有效）
 
 在 24 上基于主仓提交 `53189c7` 以单套跨基准配置 [advanced_unified_v2.toml](../examples/advanced_unified_v2.toml)（含 `min_opening_ratio=0.4` 开场占比门控 + `ActionExampleComposer(max_examples=2)` + `source_projection` + 长源置信弃权）运行完整 `dev-pool` **151 题**（`--rotation 2026-W52`，隔离资产根 `qwen38-release-dev-PdQ7P2qT/db-root`，回执目录 `db-os-unified-v2-53189c7-OJZCPUvX/db`），并经提交 `9b7f561` 的 `replay_dbbench.py` 在独立 MySQL 容器中完成严格逐动作重放（**302/302 臂、1,216/1,216 次动作、906/906 项执行回执全部核验，0 次行序重试，退出 0**）：
