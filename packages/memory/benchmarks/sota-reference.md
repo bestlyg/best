@@ -1668,6 +1668,14 @@ AI-Memory-Book 两种预算的四侧共同有效题为 **314/330**。在同一�
 
 目录 `ts-locomo-aimemorybook-remaining-prefix-audit.1YCtZ850/conv-47/prefix-150` 的 `verified.json` SHA-256 为 `5408612207efa9cf6363f601583fcfaaf2ca1fd0c4943e837edae21a3bb1b06e`，`native-prefix.json` 为 `094a8118ebef20c50a9048a98047aab49b4e434da9bf9c7e37f52f5aacd48cb9`，累计复核 `ts-locomo-book-rollup993.B3yeI8ux/verified.json` 为 `6adc09eaa3ba010dc2b2e11906011a95fea0ac900b58fecf0c44b23c8b4b0639`。
 
+#### 第七份历史的发布预算快照
+
+第七份历史 `conv-50` 的前 **75/158** 道已独立复判，其中 **73** 对共同有效。TypeScript `1437923` **64/73（87.67%）**、同批原生 AI-Memory-Book **66/73（90.41%）**，差 **−2.74** 个百分点（2 胜、67 平、4 负）。前 **50** 道回执与协议逐项一致。三侧共同有效的 **67** 道上，候选 **60/67**、原生 AI-Memory-Book **61/67**、原生 MemOS OSS **54/67**。独立核验 **148** 份原生作答交换与 **75** 份归档候选收件。
+
+合并已结算的前六份历史后，累计复判 **1,068/1,307** 道，**1,021** 对共同有效。候选 **889/1,021（87.07%）**、同批原生 AI-Memory-Book **916/1,021（89.72%）**，差 **−2.64** 个百分点（27 胜、940 平、54 负）。双方标注原话齐全的 **855** 道中，候选 **787/855**、原生对照 **788/855**。仅原生齐全的 **125** 道中，双方 **76/125 对 106/125**。复判和汇总均未发起模型调用。
+
+目录 `ts-locomo-aimemorybook-remaining-prefix-audit.1YCtZ850/conv-50/prefix-075` 的 `verified.json` SHA-256 为 `d1c79435cdba55878a7bd5d570b74b63be9f0bc7dd06e41b2e6c0fe709576751`，`native-prefix.json` 为 `e8fbfa71849d0f02778d6ff492bdf833a26687b29f40d888ad40b68e04c99eb1`，累计回执 `ts-locomo-book-rollup1068.AvIugcHl/verified.json` 为 `3f5140dbe807a39c5a1854e332430776fb81a2278f4e92de8d250295995038be`。
+
 #### 发布预算批的无效配对复核
 
 对齐前 **819** 个原题位置、原始入模摘要及五份已复判历史。**36** 道缺共同有效结果，其中 **17** 道只缺 TypeScript `1437923`、**13** 道只缺原生 AI-Memory-Book、**6** 道两侧均缺。候选的 **23** 个无效侧中，**20** 个作答达上限且正文为空，**3** 个有作答但裁判未通过。原生的 **19** 个无效侧中，两类分别有 **12、7** 个。保留已核验的单侧判分，再给每个未知侧取可能的最高和最低分，**819** 道题的候选答对数减原生答对数介于 **−41 至 +1** 道，即 **−5.01 至 +0.12** 个百分点。回执 `ts-locomo-book-invalid-bounds819.7JwC1QUe/verified.json` SHA-256 为 `07c341bfb117085924edc4279062b227cb6bc5278165668d00738f1ef8976815`。
